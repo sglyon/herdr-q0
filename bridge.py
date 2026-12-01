@@ -33,6 +33,18 @@ def read_snapshot(path: Path, now: float | None = None) -> dict:
     if not isinstance(s.get("enabled"), bool): raise ValueError("Invalid mode")
     return s
 
+def number_entry(path: Path, now: float | None = None) -> str | None:
+    """Read a short-lived request to pass through digits without changing Herdr mode."""
+    try:
+        request = json.loads(path.read_text())
+        remaining = request["expiresAt"] - (time.time() if now is None else now) * 1000
+        token = request["token"]
+        if 0 < remaining <= 2000 and isinstance(token, str) and 0 < len(token) <= 64:
+            return token
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return None
+
 def state_packet(s: dict) -> bytes:
     return packet(2, s["revision"], bytes([s["enabled"]]) + bytes(STATES[v["state"]] for v in s["slots"]))
 
@@ -79,6 +91,7 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
         raise SystemExit("Another Q0 bridge is already running")
     h, next_attempt, next_send, next_status = None, 0.0, 0.0, 0.0
     message, old_message, action_error = "Connecting to Q0 Plus", "", ""
+    sent_entry = reported_entry = None
     try:
         while True:
             now = time.monotonic()
@@ -95,15 +108,21 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
                 s = None
             if managed and (s is None or (directory / ".bridge-paused").exists()):
                 break
+            entry = number_entry(directory / ".number-entry.json") if h else None
             if h:
                 try:
-                    if now >= next_send:
-                        h.write(b"\0" + (state_packet(s) if s else packet(4)))
+                    if now >= next_send or entry != sent_entry:
+                        report = state_packet(s) if s and not entry else packet(4)
+                        written = h.write(b"\0" + report)
+                        if written is not None and written != len(report) + 1:
+                            raise OSError("Incomplete Q0 USB write")
+                        sent_entry = entry
                         next_send = now + 0.5
                     message = "Keyboard ready · " + ("Herdr unavailable" if s is None else "agent mode" if s["enabled"] else "number mode")
+                    if entry: message = "Keyboard ready · temporary number entry"
                     if action_error: message += " · " + action_error
                     data = bytes(h.read(32, 50))
-                    command = selection_command(data, s) if data and s else None
+                    command = selection_command(data, s) if data and s and not entry else None
                     if command:
                         # Slot resolves in Herdr too, so a concurrent reassignment is rejected there.
                         result = subprocess.run([app_cli, "do", command], capture_output=True, timeout=3)
@@ -116,9 +135,13 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
                         if action_error: message = action_error
                 except (OSError, subprocess.TimeoutExpired) as e:
                     h.close(); h = None; next_attempt = now + 1; message = str(e)
-            if now >= next_status or old_message != message:
-                atomic_json(directory / ".bridge-status.json", {"timestamp": int(time.time()*1000), "message": message})
-                next_status = now + 1; old_message = message
+                    sent_entry = None
+                    next_send = 0.0
+            if now >= next_status or old_message != message or sent_entry != reported_entry:
+                status = {"timestamp": int(time.time() * 1000), "message": message}
+                if sent_entry: status["numberEntry"] = sent_entry
+                atomic_json(directory / ".bridge-status.json", status)
+                next_status = now + 1; old_message = message; reported_entry = sent_entry
             time.sleep(0.025 if h else 0.15)
     finally:
         try:
