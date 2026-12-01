@@ -56,9 +56,9 @@ def device_command(data: bytes, s: dict) -> str | None:
     if revision != s["revision"]: return None
     op = data[4]
     if op == 5 and data[9] in (0, 1): return f"q0-agents.mode-{revision}-{data[9]}"
-    if op == 6: return f"attention-{revision}"
-    if op == 7: return f"back-{revision}"
-    if op == 8 and 0 <= data[9] <= 9: return f"cursor-{revision}-{data[9]}"
+    if op == 6: return f"q0-agents.attention-{revision}"
+    if op == 7: return f"q0-agents.back-{revision}"
+    if op == 8 and 0 <= data[9] <= 9: return f"q0-agents.cursor-{revision}-{data[9]}"
     if op != 3 or not s["enabled"]: return None
     slot = data[9]
     if not 1 <= slot <= 9: return None

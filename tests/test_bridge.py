@@ -30,10 +30,11 @@ class BridgeTests(unittest.TestCase):
         self.assertIsNone(b.device_command(b.packet(5,123,b'\x02'),s))
     def test_attention_back_and_cursor_commands(self):
         s=state()
-        self.assertEqual(b.device_command(b.packet(6,123),s),'attention-123')
-        self.assertEqual(b.device_command(b.packet(7,123),s),'back-123')
-        self.assertEqual(b.device_command(b.packet(8,123,bytes([4])),s),'cursor-123-4')
-        self.assertEqual(b.device_command(b.packet(8,123,bytes([0])),s),'cursor-123-0')
+        # Herdr only routes "<mod>.<command>" to a mod's nextCommand().
+        self.assertEqual(b.device_command(b.packet(6,123),s),'q0-agents.attention-123')
+        self.assertEqual(b.device_command(b.packet(7,123),s),'q0-agents.back-123')
+        self.assertEqual(b.device_command(b.packet(8,123,bytes([4])),s),'q0-agents.cursor-123-4')
+        self.assertEqual(b.device_command(b.packet(8,123,bytes([0])),s),'q0-agents.cursor-123-0')
         self.assertIsNone(b.device_command(b.packet(6,122),s))
         self.assertIsNone(b.device_command(b.packet(7,122),s))
         self.assertIsNone(b.device_command(b.packet(8,122,bytes([4])),s))
@@ -165,9 +166,9 @@ class BridgeTests(unittest.TestCase):
             with patch.object(b,'open_keyboard',return_value=device),patch.object(b.time,'monotonic',lambda:clock[0]),patch.object(b.time,'time',lambda:100+clock[0]),patch.object(b.time,'sleep',sleep),patch.object(b.subprocess,'run',side_effect=command):
                 with self.assertRaises(KeyboardInterrupt):b.run(root,'herdr-app','Herdr.app')
             self.assertEqual(calls,[
-                ['herdr-app','do','attention-123'],['/usr/bin/open','-a','Herdr.app'],
-                ['herdr-app','do','back-123'],['/usr/bin/open','-a','Herdr.app'],
-                ['herdr-app','do','cursor-123-4'],
+                ['herdr-app','do','q0-agents.attention-123'],['/usr/bin/open','-a','Herdr.app'],
+                ['herdr-app','do','q0-agents.back-123'],['/usr/bin/open','-a','Herdr.app'],
+                ['herdr-app','do','q0-agents.cursor-123-4'],
             ])
             self.assertEqual(json.loads((root/'.bridge-status.json').read_text())['features'],['actions'])
 

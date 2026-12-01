@@ -32,10 +32,12 @@ The Q0 panel is opened rarely and its reassignment tools are never used. Repurpo
 
 ### Commands (bridge → mod `nextCommand`)
 
+The bridge runs `herdr-app do q0-agents.<command>`; Herdr routes only `<mod>.<command>` to a mod, and the mod receives `<command>`.
+
 - `attention-REV`: focus the attention target if REV matches the shared revision.
 - `back-REV`: focus the previous agent if REV matches and it is still a live candidate.
 - `cursor-REV-N` (N 0–9): sets shared `q0-agents.cursor` = `{slot: N, at: ms}`; 0 clears. Display only.
-- Attention target = live candidates with state `blocked` (oldest `changed_at` first), then `done` (oldest first). Snapshot gains `attention: bool`.
+- Attention target = live candidates with state `blocked` (oldest observed first), then `done` (oldest first). Like the key LEDs it follows Herdr's state: it clears when the agent stops needing you (you answer it, or a finished agent is seen), not merely when you visit. Snapshot gains `attention: bool`.
 
 ### Protocol and firmware
 
