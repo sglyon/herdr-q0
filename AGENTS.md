@@ -22,7 +22,7 @@ Read [README.md](README.md) for installation and controls, and use the repo-loca
 | USB framing, freshness, focus, bridge lifecycle | `bridge.py`, `bridge_lifecycle.py` |
 | Keys, final-frame LEDs, mode acknowledgement | `firmware/keymap.c`, `firmware/protocol.h`, `firmware/config.h` |
 | VIA layout/key labels and build options | `firmware/via-definition.json`, `firmware/rules.mk` |
-| Personal mod/layout installation and layout migration | `install_mod.py`, `q0_layout.py` |
+| Personal mod/layout installation, layout migration, holiday variant | `install_mod.py`, `q0_layout.py`, `holiday/` |
 | Optional launch agent generation/install/start/stop | `configure_service.py` |
 | Read-only VIA backup / explicitly requested restore | `via_config.py` |
 | Pinned build and artifact hashes; never flashes | `build.py`, `build-manifest.json` |

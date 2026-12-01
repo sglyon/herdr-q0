@@ -5,12 +5,15 @@ TOGGLE = "q0-toggle"
 PANEL = "q0-agents"
 LEGACY = "q0-control-panel"
 KEY = "ctrl-q"
+HOLIDAY = "q0-holiday"
+TREE = "q0-holiday-tree"
 
 
 def q0_keys(keys):
-    """Bind ctrl-q to the panel toggle only while the Q0 layout shows; keep any existing choice."""
+    """Bind ctrl-q to the panel toggle only while a Q0 layout shows; keep any existing choice."""
     result = copy.deepcopy(keys)
-    result.setdefault(f"layout:{PANEL}", {}).setdefault(KEY, "q0-agents.toggle")
+    for name in (PANEL, HOLIDAY):
+        result.setdefault(f"layout:{name}", {}).setdefault(KEY, "q0-agents.toggle")
     return result
 
 
@@ -47,4 +50,23 @@ def q0_layout(layout):
                "children": [tabs, {"id": TOGGLE, "type": "block", "content": {"mod": "q0-agents"},
                                    "size": {"px": 46}, "window_drag": True}]}
         parent["children"][parent["children"].index(tabs)] = row
+    return result
+
+
+def holiday_layout(layout):
+    """The Q0 layout in a holiday-night look: its own theme, mono UI text, an ASCII tree in the sidebar."""
+    result = q0_layout(layout)
+    sidebar, _ = find(result, "sidebar")
+    if sidebar is None:
+        raise ValueError("Layout lacks the sidebar; clone it from Herdr's main layout")
+    result.update({"theme": HOLIDAY, "ui_font": "JetBrains Mono", "preview": f"layouts/{HOLIDAY}.svg"})
+    for id in (TOGGLE, PANEL):
+        content = find(result, id)[0]["content"]
+        content["props"] = {**content.get("props", {}), "style": "holiday"}
+    find(result, TOGGLE)[0]["size"] = {"px": 84}  # Room for "[Q0] 9*".
+    if find(result, TREE)[0] is None:
+        children = sidebar["children"]
+        at = next((i for i, c in enumerate(children) if c.get("id") == "sidebar-footer"), len(children))
+        children.insert(at, {"id": TREE, "type": "block", "size": {"px": 175},
+                             "content": {"mod": "q0-agents", "props": {"view": "tree", "style": "holiday"}}})
     return result

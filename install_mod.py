@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from install_sidebar import install_sidebar, sidebar_layout
-from q0_layout import owns, q0_keys, q0_layout
+from q0_layout import HOLIDAY, TREE, find, holiday_layout, owns, q0_keys, q0_layout
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--app-path', type=Path, help='Herdr.app bundle for foreground activation')
@@ -52,8 +52,20 @@ data=json.loads(layout.read_text())
 decorated=q0_layout(sidebar_layout(data))
 if decorated != data:
     subprocess.run(['herdr-app','do','layout.set',json.dumps({'layout':decorated})],check=True)
+holiday=home/'layouts'/f'{HOLIDAY}.json'
+if holiday.exists() and find(json.loads(holiday.read_text()), TREE)[0] is None:
+    print(f'Skipped the holiday layout: an unrelated {HOLIDAY} layout exists')
+else:
+    (home/'themes').mkdir(exist_ok=True)
+    shutil.copy2(root/'holiday/theme.json', home/'themes'/f'{HOLIDAY}.json')
+    shutil.copy2(root/'holiday/preview.svg', home/'layouts'/f'{HOLIDAY}.svg')
+    text=json.dumps(holiday_layout(decorated),indent=2)+'\n'
+    if not holiday.exists() or holiday.read_text() != text:
+        holiday.write_text(text)
+    if status.get('layout') == HOLIDAY:
+        subprocess.run(['herdr-app','do','layout.switch','--name',HOLIDAY],check=True)
 keys_path=home/'keys.json'
 keys=json.loads(keys_path.read_text()) if keys_path.exists() else {}
 if q0_keys(keys) != keys:
     keys_path.write_text(json.dumps(q0_keys(keys),indent=2)+'\n')
-print('Installed Q0 controller and Agents sidebar badges. Shipped files unchanged. No firmware flashed.')
+print('Installed Q0 controller, Agents sidebar badges, and the q0-holiday layout. Shipped files unchanged. No firmware flashed.')

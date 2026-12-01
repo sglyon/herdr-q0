@@ -12,11 +12,13 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   const nativeAgents=[{address:'kenya/t1',status:'done',space_name:'API',title:'Fix'}];
   const nativeTerminals=[{address:'kenya/t1',state:'live',status:'done'}];
   const nativeMachines=[{name:'kenya',layout:'ready'}];
+  const clicks=new Map();
   function node() {
-    let proxy;
+    let proxy,own;
     proxy=new Proxy({}, {get(_target,name) {
       if(name==='when')return (condition,fn)=>condition?fn(proxy):proxy;
-      if(name==='id')return id=>{ids.push(id);return proxy};
+      if(name==='id')return id=>{ids.push(id);own=id;return proxy};
+      if(name==='on_click')return fn=>{if(own)clicks.set(own,fn);return proxy};
       return ()=>proxy;
     }});return proxy;
   }
@@ -57,7 +59,17 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   ids.length=0;view.render(cx);
   assert.ok(ids.includes('show-1'));assert.ok(!ids.includes('show-2'));assert.ok(!ids.includes('q0-toggle'));
   ids.length=0;nativeMachines[0].layout='unavailable';view.render(cx);
-  assert.ok(!ids.includes('show-1'));nativeMachines[0].layout='ready';view.render(cx);
+  assert.ok(!ids.includes('show-1'));
+  // Holiday tree: a view-only copy whose lit ornament focuses its agent; dark/unavailable ones do nothing.
+  let treeTimers=0;currentProps={view:'tree',style:'holiday'};
+  const tree=new main.namespace.default();tree.init({},{...cx,timer:{every(){treeTimers++}},spawn(){treeTimers++}});
+  currentProps={};assert.equal(treeTimers,0);
+  clicks.clear();ids.length=0;tree.render(cx);
+  assert.ok(ids.includes('ornament-1'));assert.ok(ids.includes('ornament-9'));assert.ok(!clicks.has('ornament-1'));
+  nativeMachines[0].layout='ready';clicks.clear();tree.render(cx);
+  assert.ok(clicks.has('ornament-1'));assert.ok(!clicks.has('ornament-2'));
+  clicks.get('ornament-1')();assert.equal(JSON.stringify(calls),JSON.stringify([['agent.focus',{terminal:'kenya/t1'}]]));
+  calls.length=0;view.render(cx);
   // ctrl-q → q0-agents.toggle opens our stack child, then closes the panel.
   deliver('toggle');await flush();
   assert.deepEqual(calls.map(c=>c[0]),['layout.select','layout.show']);assert.equal(calls[0][1].child,'q0-agents');

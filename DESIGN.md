@@ -118,3 +118,7 @@ Buttons and slot selectors use a `5px` radius. Slots remain square and fixed-siz
 - **Don't** reorder slots by urgency, status, or candidate order.
 - **Don't** expose actions that cannot succeed, including Show for an empty or unavailable slot.
 - **Don't** allow stale mode or slot commands to cross an assignment or mode revision.
+
+## Holiday variant
+
+The `q0-holiday` layout is an explicit, opt-in exception to the fixed-color and decoration rules above. Its look comes from its own theme file, so the mod still reads semantic tokens (`ansi2`/`ansi10` greens, `done` gold, `ansi1` red) rather than hex. It keeps every control, the slot order, and Show/no-op rules; the ASCII tree adds no new state, only renders the nine slot states (unassigned ornaments stay dark, unavailable is dim purple, distinct from errors in red).
