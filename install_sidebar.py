@@ -27,7 +27,7 @@ def patch_sidebar(source):
     replace('      const pic = icon(a.program, 16, t.foreground);',
             '      const badge = keyBadge(t, a.address, this.q0Keys, this.q0Enabled);\n'
             '      const pic = icon(a.program, 16, t.foreground);')
-    replace('.child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))',
+    replace('.child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))',
             '.child(div().flex_1().min_w(0).flex().justify_end().child(badge || pic || ""))')
     replace('        .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)',
             '        .when(Boolean(badge), el => el.child(badge))\n'
