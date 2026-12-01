@@ -20,7 +20,7 @@ dest=qmk/'keyboards/keychron/q0/plus/keymaps/herdr';dest.mkdir(exist_ok=True)
 for name in ['keymap.c','protocol.h','config.h','rules.mk']:shutil.copy2(root/'firmware'/name,dest/name)
 env=dict(os.environ)
 env['PATH']=os.pathsep.join([str(a.toolchain.resolve()/'bin'),str(a.dfu_tools.resolve()),env['PATH']])
-subprocess.run(['make','keychron/q0/plus:herdr','-j4','SKIP_GIT=yes'],cwd=qmk,env=env,check=True)
+subprocess.run(['make','keychron/q0/plus:herdr','-j4','SKIP_GIT=yes','SKIP_VERSION=yes'],cwd=qmk,env=env,check=True)
 for source,target in [(qmk/'keychron_q0_plus_herdr.bin',root/'firmware/keychron_q0_plus_herdr.bin'),(qmk/'.build/keychron_q0_plus_herdr.elf',root/'firmware/keychron_q0_plus_herdr.elf')]:
     shutil.copy2(source,target)
 manifest={'qmk_commit':PIN,'target':'keychron/q0/plus:herdr','compiler':subprocess.check_output(['arm-none-eabi-gcc','--version'],env=env,text=True).splitlines()[0],

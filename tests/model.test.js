@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignments, assign, snapshot, candidates, reconcile } from '../mod/model.js';
+import { assignments, assign, snapshot, candidates, reconcile, formatAge, ageOf, observe, stateSince, attentionTarget } from '../mod/model.js';
 
 test('slots persist by address across reordered lists and absent agents', () => {
   let s = assign(assignments(null), 4, {address:'kenya/t7',label:'API'});
@@ -100,4 +100,52 @@ test('manual moves below capacity preserve coverage and release duplicate slots'
   const swapped=fill(assign(s,2,all[0]),all);
   assert.equal(swapped.slots[1].address,'t1');assert.equal(swapped.slots[0].address,'t2');
   assert.equal(new Set(swapped.slots.filter(Boolean).map(s=>s.address)).size,2);
+});
+
+test('formatAge formats null and each bucket',()=>{
+  assert.equal(formatAge(null),'');
+  assert.equal(formatAge(30e3),'<1m');
+  assert.equal(formatAge(41*60e3),'41m');
+  assert.equal(formatAge(6*3600e3),'6h');
+  assert.equal(formatAge(3*86400e3),'3d');
+});
+test('ageOf measures from the observed change to now',()=>{
+  const changed={t1:{s:'working',at:1000}};
+  assert.equal(ageOf({address:'t1',state:'working'},changed,1000+41*60e3),'41m');
+  assert.equal(ageOf({address:'t1',state:'done'},changed,5000),''); // Not observed in this state yet.
+  assert.equal(ageOf({address:'t2',state:'idle'},changed,5000),'');
+});
+test('observe records state changes once, keeps unchanged maps identical, and prunes long-gone agents',()=>{
+  const a=[{address:'t1',state:'working'}];
+  const first=observe(undefined,a,1000);
+  assert.deepEqual(first,{t1:{s:'working',at:1000}});
+  assert.equal(observe(first,a,5000),first); // No churn while the state holds.
+  assert.equal(stateSince(a[0],first),1000);
+  const done=observe(first,[{address:'t1',state:'done'}],9000);
+  assert.deepEqual(done.t1,{s:'done',at:9000});
+  assert.equal(stateSince({address:'t1',state:'idle'},done),null); // Not yet observed in this state.
+  assert.deepEqual(observe(done,[],9000+31*86400000),{});
+  assert.equal(observe(done,[],9000+86400000),done); // Recently gone agents are kept.
+});
+test('attentionTarget prefers blocked over an older done, and oldest within a state',()=>{
+  const changed={t1:{s:'done',at:1000},t2:{s:'blocked',at:500},t3:{s:'done',at:200},t4:{s:'blocked',at:100}};
+  const all=[
+    {address:'t1',state:'done'},
+    {address:'t2',state:'blocked'},
+    {address:'t3',state:'done'},
+    {address:'t4',state:'blocked'},
+  ];
+  assert.equal(attentionTarget(all,changed).address,'t4');
+  const noBlocked=[{address:'t1',state:'done'},{address:'t3',state:'done'}];
+  assert.equal(attentionTarget(noBlocked,changed).address,'t3');
+  const unavailableBlocked=[{address:'t5',state:'unavailable'},{address:'t1',state:'done'}];
+  assert.equal(attentionTarget(unavailableBlocked,changed).address,'t1');
+  assert.equal(attentionTarget([],changed),null);
+});
+test('snapshot.attention reflects whether a target exists',()=>{
+  let s=assign(assignments(null),1,{address:'t1',label:'Agent'});
+  const blocked=snapshot(s,[{address:'t1',state:'blocked'}],true,{});
+  assert.equal(blocked.attention,true);
+  const idle=snapshot(s,[{address:'t1',state:'idle'}],true,{});
+  assert.equal(idle.attention,false);
 });

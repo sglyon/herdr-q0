@@ -21,13 +21,58 @@ export function candidates(agents, terminals, machines = []) {
       // Error survives desktop's error→blocked normalization. Desktop owns unread done.
       const state = offline.has(t.address.split("/")[0]) ? "unavailable" : raw === "error" ? "error" : a?.status || raw || "idle";
       return { address: t.address, label: a ? `${a.space_name || a.program?.name || "Agent"} · ${a.title || a.tab_name || a.address}` : t.name || t.title || t.address,
-        state: Object.hasOwn(STATES, state) ? state : "unavailable", focused: !!a?.focused };
+        state: Object.hasOwn(STATES, state) ? state : "unavailable", focused: !!a?.focused,
+        tab: a?.tab ?? null, space: a?.space ?? null, title: a?.title ?? null };
     });
 }
 
-export function snapshot(saved, all, enabled) {
+// "" for null; else <1m, minutes, hours, then days.
+export function formatAge(ms) {
+  if (ms == null) return "";
+  if (ms < 60000) return "<1m";
+  if (ms < 3600000) return `${Math.floor(ms / 60000)}m`;
+  if (ms < 86400000) return `${Math.floor(ms / 3600000)}h`;
+  return `${Math.floor(ms / 86400000)}d`;
+}
+
+// Per-agent state-change times, observed by the runtime copy as Herdr's own Agents list does
+// (tab timestamps describe a whole tab, not each agent). Same object back when nothing changed;
+// agents gone 30 days drop.
+export function observe(changed, all, now) {
+  const prev = changed && typeof changed === "object" && !Array.isArray(changed) ? changed : {};
+  const next = { ...prev };
+  let dirty = prev !== changed;
+  for (const a of all) if (next[a.address]?.s !== a.state) { next[a.address] = { s: a.state, at: now }; dirty = true; }
+  const listed = new Set(all.map(a => a.address));
+  for (const [k, c] of Object.entries(next)) if (!listed.has(k) && now - c.at > 30 * 86400000) { delete next[k]; dirty = true; }
+  return dirty ? next : changed;
+}
+
+// When the agent entered its current state, or null if not observed in that state.
+export function stateSince(agent, changed) {
+  const c = changed?.[agent.address];
+  return c && c.s === agent.state ? c.at : null;
+}
+
+// How long the agent has been in its current state, formatted; "" when not observed.
+export function ageOf(agent, changed, now) {
+  const since = stateSince(agent, changed);
+  return since == null ? "" : formatAge(Math.max(0, now - since));
+}
+
+// Live (not unavailable) blocked candidates by oldest stateSince first, then done candidates by oldest first.
+export function attentionTarget(all, changed) {
+  const rank = { blocked: 0, done: 1 };
+  const ranked = all.filter(a => a.state !== "unavailable" && Object.hasOwn(rank, a.state))
+    .map(a => ({ a, rank: rank[a.state], since: stateSince(a, changed) }))
+    .sort((x, y) => x.rank - y.rank || (x.since ?? Infinity) - (y.since ?? Infinity));
+  return ranked[0]?.a ?? null;
+}
+
+export function snapshot(saved, all, enabled, changed = {}) {
   const byAddress = new Map(all.map(a => [a.address, a]));
-  return { version: 1, revision: saved.revision, enabled, slots: saved.slots.map((s, i) => {
+  return { version: 1, revision: saved.revision, enabled, attention: Boolean(attentionTarget(all, changed)),
+    slots: saved.slots.map((s, i) => {
     const live = s && byAddress.get(s.address);
     return { slot: i + 1, address: s?.address || null, label: live?.label || s?.label || "Unassigned",
       state: !s ? "off" : live?.state || "unavailable", focused: !!live?.focused };

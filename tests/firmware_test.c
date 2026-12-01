@@ -30,7 +30,10 @@ int main(void) {
     uint8_t p[32]={1};assert(!via_command_kb(p,32));assert(!connected);
     memcpy(p,hq_prefix,4);p[4]=1;assert(via_command_kb(p,32));
     assert(output[4]==0x81&&!memcmp(output+9,"Q0H1",4));assert(!connected);
+    assert(output[13]==1); // Handshake advertises the actions feature bit.
     p[4]=2;p[9]=1;p[10]=255;assert(via_command_kb(p,32));assert(!connected);
+    memcpy(p,hq_prefix,4);p[4]=2;p[9]=1;for(int i=0;i<9;i++)p[10+i]=2;p[19]=2;
+    assert(via_command_kb(p,32));assert(!connected); // byte 19 > 1 (attention) rejected
     for(int n=0;n<32;n++)assert(!via_command_kb(p,n));
     update();assert(active());assert(revision==42);
     matrix_scan_user();assert(rgb_on&&rgb_mode==RGB_MATRIX_SOLID_COLOR);
@@ -86,5 +89,54 @@ int main(void) {
     k.event.key.row=255;assert(process_record_user(KC_P1,&k));
     // Explicit disable restores ordinary keyboard behavior immediately.
     memcpy(p,hq_prefix,4);p[4]=4;assert(via_command_kb(p,32));assert(!active());
-    puts("Firmware: protocol, all nine slots, timeout, paired releases, layer bypass, LED map, and VIA passthrough passed");
+    // --- Attention (M4), cursor (encoder), and knob-press actions ---
+    update();assert(active());
+    keyrecord_t m4=key(true);m4.event.key.row=4;m4.event.key.col=0;
+    unsigned before=writes;
+    assert(!process_record_user(HQ_ATTENTION,&m4));assert(writes==before); // no attention: swallowed, no event
+    m4.event.pressed=false;assert(!process_record_user(HQ_ATTENTION,&m4)); // release swallowed too
+    uint8_t att[32]={0};memcpy(att,hq_prefix,4);att[4]=2;att[5]=42;att[9]=1;
+    for(int i=0;i<9;i++)att[10+i]=2;att[19]=1;
+    assert(via_command_kb(att,32));assert(active());
+    m4.event.pressed=true;before=writes;
+    assert(!process_record_user(HQ_ATTENTION,&m4));
+    assert(writes==before+1&&output[4]==6&&output[9]==0); // attention: op 6
+    m4.event.pressed=false;assert(!process_record_user(HQ_ATTENTION,&m4));
+    memset(colors,0,sizeof colors);rgb_matrix_indicators_user();
+    assert(colors[18][0]==230&&colors[18][1]==130&&colors[18][2]==12); // M4 LED amber
+    att[5]=43;att[19]=0;assert(via_command_kb(att,32));
+    memset(colors,0,sizeof colors);rgb_matrix_indicators_user();
+    assert(colors[18][0]==0&&colors[18][1]==0&&colors[18][2]==0); // dark without attention
+    att[5]=44;att[9]=1;att[10]=2;att[11]=0;att[12]=6;for(int i=3;i<9;i++)att[10+i]=2;att[19]=0;
+    assert(via_command_kb(att,32));assert(active());
+    cursor_slot=0;
+    keyrecord_t cw={.event={.key={253,0},.type=ENCODER_CW_EVENT,.pressed=true}};
+    before=writes;
+    assert(!process_record_user(KC_VOLU,&cw));assert(writes==before+1&&output[4]==8&&output[9]==1); // first valid slot
+    cw.event.pressed=false;assert(!process_record_user(KC_VOLU,&cw)); // release swallowed, no volume
+    cw.event.pressed=true;before=writes;
+    assert(!process_record_user(KC_VOLU,&cw));assert(writes==before+1&&output[9]==4); // skips off/unavailable slots 2,3
+    keyrecord_t ccw={.event={.key={252,0},.type=ENCODER_CCW_EVENT,.pressed=true}};
+    before=writes;
+    assert(!process_record_user(KC_VOLD,&ccw));assert(writes==before+1&&output[9]==1); // wraps backward
+    agent_mode=false;before=writes;uint8_t prior_slot=cursor_slot;
+    assert(process_record_user(KC_VOLU,&cw));assert(writes==before&&cursor_slot==prior_slot); // number mode: real volume
+    agent_mode=true;
+    keyrecord_t knob=key(true);knob.event.key.row=0;knob.event.key.col=0;
+    before=writes;
+    assert(!process_record_user(KC_MUTE,&knob));
+    assert(writes==before+1&&output[4]==3&&output[9]==1&&cursor_slot==0); // live cursor: op 3, then cleared
+    knob.event.pressed=false;assert(!process_record_user(KC_MUTE,&knob));
+    assert(!process_record_user(KC_VOLU,&cw)); // set a fresh cursor
+    now+=HQ_CURSOR_TIMEOUT_MS; // expire the cursor, but keep the connection heartbeat live
+    att[5]=45;assert(via_command_kb(att,32));
+    knob.event.pressed=true;before=writes;
+    assert(!process_record_user(KC_MUTE,&knob));
+    assert(writes==before+1&&output[4]==7&&output[9]==0); // expired cursor: back
+    knob.event.pressed=false;assert(!process_record_user(KC_MUTE,&knob));
+    agent_mode=false;before=writes;
+    keyrecord_t mute_num=key(true);mute_num.event.key.row=0;mute_num.event.key.col=0;
+    assert(process_record_user(KC_MUTE,&mute_num));assert(writes==before); // number mode: mute passes through
+    agent_mode=true;
+    puts("Firmware: protocol, all nine slots, timeout, paired releases, layer bypass, LED map, VIA passthrough, attention, cursor, and knob-press actions passed");
 }

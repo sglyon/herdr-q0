@@ -31,6 +31,7 @@ def read_snapshot(path: Path, now: float | None = None) -> dict:
         if v["state"] not in STATES or (v["address"] is not None and not isinstance(v["address"], str)):
             raise ValueError("Invalid slot")
     if not isinstance(s.get("enabled"), bool): raise ValueError("Invalid mode")
+    if "attention" in s and not isinstance(s["attention"], bool): raise ValueError("Invalid attention")
     return s
 
 def number_entry(path: Path, now: float | None = None) -> str | None:
@@ -46,15 +47,19 @@ def number_entry(path: Path, now: float | None = None) -> str | None:
     return None
 
 def state_packet(s: dict) -> bytes:
-    return packet(2, s["revision"], bytes([s["enabled"]]) + bytes(STATES[v["state"]] for v in s["slots"]))
+    return packet(2, s["revision"], bytes([s["enabled"]]) + bytes(STATES[v["state"]] for v in s["slots"]) + bytes([1 if s.get("attention") else 0]))
 
-def selection_command(data: bytes, s: dict) -> str | None:
+def device_command(data: bytes, s: dict) -> str | None:
     if len(data) != 32 or data[:4] != PREFIX:
         return None
     revision = struct.unpack_from("<I", data, 5)[0]
     if revision != s["revision"]: return None
-    if data[4] == 5 and data[9] in (0, 1): return f"q0-agents.mode-{revision}-{data[9]}"
-    if data[4] != 3 or not s["enabled"]: return None
+    op = data[4]
+    if op == 5 and data[9] in (0, 1): return f"q0-agents.mode-{revision}-{data[9]}"
+    if op == 6: return f"attention-{revision}"
+    if op == 7: return f"back-{revision}"
+    if op == 8 and 0 <= data[9] <= 9: return f"cursor-{revision}-{data[9]}"
+    if op != 3 or not s["enabled"]: return None
     slot = data[9]
     if not 1 <= slot <= 9: return None
     target = s["slots"][slot - 1]
@@ -74,7 +79,7 @@ def handshake(h):
     until = time.monotonic() + 1
     while time.monotonic() < until:
         r = bytes(h.read(32, 100))
-        if r[:5] == PREFIX + b"\x81" and len(r) == 32 and r[9:13] == b"Q0H1": return
+        if r[:5] == PREFIX + b"\x81" and len(r) == 32 and r[9:13] == b"Q0H1": return r[13]
     raise OSError("Q0 Plus connected; custom firmware not installed")
 
 def atomic_json(path: Path, value: dict):
@@ -92,13 +97,14 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
     h, next_attempt, next_send, next_status = None, 0.0, 0.0, 0.0
     message, old_message, action_error = "Connecting to Q0 Plus", "", ""
     sent_entry = reported_entry = None
+    features = 0
     try:
         while True:
             now = time.monotonic()
             if h is None and now >= next_attempt:
                 candidate = None
                 try:
-                    candidate = open_keyboard(); handshake(candidate); h = candidate
+                    candidate = open_keyboard(); features = handshake(candidate); h = candidate
                 except (OSError, ImportError) as e:
                     if candidate: candidate.close()
                     message = str(e); next_attempt = now + 3
@@ -122,13 +128,13 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
                     if entry: message = "Keyboard ready · temporary number entry"
                     if action_error: message += " · " + action_error
                     data = bytes(h.read(32, 50))
-                    command = selection_command(data, s) if data and s and not entry else None
+                    command = device_command(data, s) if data and s and not entry else None
                     if command:
                         # Slot resolves in Herdr too, so a concurrent reassignment is rejected there.
                         result = subprocess.run([app_cli, "do", command], capture_output=True, timeout=3)
                         action_error = ""
                         if result.returncode: action_error = "Herdr command failed"
-                        elif data[4] == 3:
+                        elif data[4] in (3, 6, 7):
                             activated = subprocess.run(["/usr/bin/open", "-a", app_path], capture_output=True, timeout=3)
                             if activated.returncode:
                                 action_error = "Agent selected; cannot activate Herdr. Check --app-path"
@@ -140,6 +146,7 @@ def run(directory: Path, app_cli: str, app_path: str, managed: bool = False):
             if now >= next_status or old_message != message or sent_entry != reported_entry:
                 status = {"timestamp": int(time.time() * 1000), "message": message}
                 if sent_entry: status["numberEntry"] = sent_entry
+                if h and features & 1: status["features"] = ["actions"]
                 atomic_json(directory / ".bridge-status.json", status)
                 next_status = now + 1; old_message = message; reported_entry = sent_entry
             time.sleep(0.025 if h else 0.15)

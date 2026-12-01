@@ -156,9 +156,10 @@ The generated plist lives under ignored `.local/`; logs are hidden files in the 
 | --- | --- |
 | 1–9 | Open the assigned agent and bring Herdr forward |
 | M1 | Toggle agent/number mode without switching the foreground app |
+| M4 | Agent mode: jump to whoever needs you (Needs you first, then the oldest unread finished agent). Lit amber when someone does |
 | Hold M5 | Temporarily enter ordinary numbers while held |
 | Existing circle/Fn key | Existing lighting/media layer |
-| Knob | Volume |
+| Knob | Agent mode: turn to highlight a key (it blinks white), press to jump there; press without turning goes back to the agent you were on before. Number mode: volume, press mutes |
 
 | Light | Agent state |
 | --- | --- |
@@ -179,7 +180,7 @@ Agent mode clears decorative lighting so status colors stand out. Number mode re
 - Closing/removing an agent, or its terminal returning to an ordinary shell, releases its key. A waiting agent fills the vacancy if one exists.
 - Completing a turn is not closing an agent: its key stays assigned.
 - Remote outages/loading retain existing slot reservations until the machine supplies authoritative state again. This avoids reshuffling during a connection failure.
-- With more than nine agents, select a number in the Q0 Agents panel and choose a **Waiting** agent to replace that key. **Next waiting** is a shortcut for this. Other live assignments stay put.
+- With more than nine agents, right-click a key in the Q0 panel and choose a **Waiting** agent to replace it. Other live assignments stay put.
 - Selecting an agent that already has a key moves it; automatic filling preserves coverage of displaced agents when capacity allows.
 
 Assignments persist in Herdr shared state. A wiped/replaced core can reuse terminal addresses; review assignments after resetting a core.
@@ -194,6 +195,8 @@ The firmware retains four dynamic layers, macros, lighting controls, and encoder
 - Remapping a number key to a different action in VIA removes its agent-selection behavior. The status light remains tied to the physical number position.
 
 The included build uses VIA protocol 13. Older factory firmware can use protocol 12. Firmware changes may reset EEPROM, and raw keycodes can differ between QMK versions. Do not blindly import old raw keycodes into a different firmware version.
+
+QMK resets VIA settings whenever the firmware's build date stamp changes. `build.py` now builds with `SKIP_VERSION=yes`, which fixes that stamp, so later builds keep your VIA keys, macros and Fn layer. Flashing the first such build over an older dated build still resets them once: back up with `via_config.py --backup` before flashing and restore afterwards. **Q0: Needs me** (`0x7E01`) is a VIA custom key, on M4 by default, if you want it elsewhere.
 
 For a rollback to matching factory firmware, stop the bridge, enter bootloader mode, flash the saved official recovery image, and restore the matching configuration:
 

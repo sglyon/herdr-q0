@@ -15,9 +15,13 @@ enum { KC_NO, KC_TRNS, KC_MUTE, KC_ESC, KC_BSPC, KC_TAB, KC_NUM, KC_PSLS, KC_PAS
 KC_PENT, KC_P0, KC_PDOT, KC_DEL, KC_MPRV, KC_MPLY, KC_MNXT, KC_VOLU, KC_VOLD,
 KC_P1=0x59,KC_P2,KC_P3,KC_P4,KC_P5,KC_P6,KC_P7,KC_P8,KC_P9,
 RM_TOGG=0x7800,RM_NEXT,RM_VALU,RM_HUEU,RM_PREV,RM_VALD,RM_HUED,RM_SATU,RM_SPDU,RM_SATD,RM_SPDD,
-QK_KB_0=0x7e00 };
+QK_KB_0=0x7e00, QK_KB_1 };
 #define _______ KC_TRNS
-typedef struct { struct { struct {uint8_t row,col;} key; bool pressed; } event; } keyrecord_t;
+#define KEYLOC_ENCODER_CW 253
+#define KEYLOC_ENCODER_CCW 252
+typedef enum { KEY_EVENT = 1, ENCODER_CW_EVENT = 2, ENCODER_CCW_EVENT = 3 } keyevent_type_t;
+#define IS_ENCODEREVENT(e) ((e).type == ENCODER_CW_EVENT || (e).type == ENCODER_CCW_EVENT)
+typedef struct { struct { struct {uint8_t row,col;} key; keyevent_type_t type; bool pressed; } event; } keyrecord_t;
 extern uint32_t layer_state, default_layer_state;
 uint32_t timer_read32(void);
 uint32_t timer_elapsed32(uint32_t last);

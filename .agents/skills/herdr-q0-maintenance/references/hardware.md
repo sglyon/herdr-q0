@@ -8,16 +8,16 @@ Verify these details against `bridge.py`, `firmware/protocol.h`, and `firmware/k
 
 - Q0 Plus USB runtime: VID `0x3434`, PID `0x0131`, raw HID usage page `0xFF60`, usage `0x61`.
 - Custom report: 32 bytes; header `F0 48 51 01`; opcode at byte 4; uint32 little-endian revision at bytes 5–8. The Python HID write prepends the zero report-ID byte separately.
-- Handshake: opcode `1`, response `0x81` with `Q0H1` at bytes 9–12. Handshake does not enable agent mode.
-- State (`2`): enabled byte at 9 and nine state codes at 10–18. Codes: off 0, idle 1, working 2, unread/done 3, blocked 4, error 5, unavailable 6.
-- Selection (`3`, device→host): slot 1–9 at byte 9; revision must match. Mode request (`5`): requested enabled value at byte 9. Disable (`4`) removes the live connection state.
+- Handshake: opcode `1`, response `0x81` with `Q0H1` at bytes 9–12 and the feature-bit byte at 13 (bit 0 = actions: attention/back/cursor). Handshake does not enable agent mode.
+- State (`2`): enabled byte at 9, nine state codes at 10–18 (off 0, idle 1, working 2, unread/done 3, blocked 4, error 5, unavailable 6), and an attention byte at 19 (0/1; older bridges send 0).
+- Device events (device→host, `3`/`6`/`7`/`8`): revision must match. Selection (`3`): slot 1–9 at byte 9. Attention (`6`) and back (`7`) carry payload 0 at byte 9; both activate Herdr like selection. Cursor (`8`): highlighted slot 0–9 at byte 9 (0 = none); display only, does not activate Herdr. Mode request (`5`): requested enabled value at byte 9. Disable (`4`) removes the live connection state.
 - VIA owns raw HID reception. `via_command_kb` handles only the custom header; ordinary VIA commands must continue through unchanged. Do not replace VIA's raw HID receiver with an unrelated handler.
 
 Changing framing/state codes requires matching bridge and firmware changes and cross-layer tests. New Herdr-only behavior usually needs neither a protocol change nor firmware rebuild.
 
 ## Build and inspect
 
-`build.py` enforces the QMK commit recorded in source/manifest. Initialize the pinned ChibiOS, ChibiOS-Contrib, printf, and LUFA submodules, provide the QMK CLI, Arm toolchain, and `dfu-suffix`, and follow README's rebuild command. `SKIP_GIT=yes` avoids automatic network submodule/version probes during compilation; it does not remove the requirement to prepare pinned dependencies.
+`build.py` enforces the QMK commit recorded in source/manifest and builds with `SKIP_VERSION=yes` so the VIA EEPROM magic stops changing per build date. Initialize the pinned ChibiOS, ChibiOS-Contrib, printf, and LUFA submodules, provide the QMK CLI, Arm toolchain, and `dfu-suffix`, and follow README's rebuild command. `SKIP_GIT=yes` avoids automatic network submodule/version probes during compilation; it does not remove the requirement to prepare pinned dependencies.
 
 Run the sanitizer host harness, then the ARM build. Refresh tracked BIN, ELF, and `build-manifest.json` together. Verify the artifact SHA-256 and DFU suffix before a flash. Do not use a historical `.local` status record as evidence for a newly built image.
 
@@ -45,11 +45,11 @@ Compare this value with `VIA_FIRMWARE_VERSION` in the source being evaluated; do
 ## Key and lighting constraints
 
 - Target is `keychron/q0/plus`; the Q0, Q0 Max, and other devices have different targets.
-- Numeric LED indices (1→9) are `{19,20,21,15,16,17,10,11,12}` in the pinned Q0 Plus map. Verify any future board definition rather than reusing them for another model.
-- Status rendering uses the complete-frame `rgb_matrix_indicators_user` pass: blank decoration, then draw slot colors. The advanced hook suppresses the board's Num Lock indicator while active. Test off/unassigned states against a non-black decorative frame.
+- Numeric LED indices (1→9) are `{19,20,21,15,16,17,10,11,12}` in the pinned Q0 Plus map. Verify any future board definition rather than reusing them for another model. M4's attention LED is index 18: amber steady when active and the host reports attention, dark otherwise.
+- Status rendering uses the complete-frame `rgb_matrix_indicators_user` pass: blank decoration, then draw slot colors. The advanced hook suppresses the board's Num Lock indicator while active. Test off/unassigned states against a non-black decorative frame. The knob-cursor slot (set by the encoder, displayed only, cleared after 4000 ms of inactivity) alternates its state color and white at ~4 Hz.
 - Agent mode temporarily selects a solid effect; leaving it restores the saved effect and on/off state without EEPROM writes.
-- Guard synthetic/encoder positions before indexing the physical swallowed-key array. A swallowed key press must have its release swallowed even after disconnect or mode/layer changes.
-- M1 requests a revisioned mode. Input passes through numerically until acknowledgement; a 1.5-second bounded reconciliation prevents a rejected concurrent request wedging M1. M5 uses the transparent number-bypass layer.
+- Guard synthetic/encoder positions before indexing the physical swallowed-key array. A swallowed key press must have its release swallowed even after disconnect or mode/layer changes. Encoder (`IS_ENCODEREVENT`) turns move the knob cursor over non-off/non-unavailable slots in agent mode, skipping volume; the knob press (`KC_MUTE`) selects the live cursor slot or, with no live cursor, sends back. Both pass through unchanged in number mode or under the Fn layer.
+- M1 requests a revisioned mode. Input passes through numerically until acknowledgement; a 1.5-second bounded reconciliation prevents a rejected concurrent request wedging M1. M5 uses the transparent number-bypass layer. `HQ_ATTENTION` (M4, default `QK_KB_1`) is swallowed unconditionally and sends attention only when active and the host reports someone needs you.
 
 ## Authorized flashing and rollback
 

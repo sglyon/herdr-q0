@@ -23,10 +23,10 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "6px 9px"
-  slot-selector:
+  key-cell:
     typography: "{typography.control}"
     rounded: "{rounded.control}"
-    size: "34px"
+    height: "68px"
 ---
 
 # Design System: Herdr Q0 Agents
@@ -65,9 +65,9 @@ The panel title uses Herdr's semibold treatment. Long agent labels truncate in a
 
 ## Layout
 
-The panel is a full-size vertical flex container with `14px` padding and `12px` section gaps. The nine-slot list uses `6px` vertical gaps. Each slot row uses an `8px` horizontal gap and vertically centers a fixed `34px × 34px` number selector, a flexible two-line label stack with a `2px` gap, and an optional **Show** action.
+The panel is a full-size vertical flex container with `14px` padding and `12px` section gaps. Order: header and mode, bridge/error message, the key grid, the detail strip, the legend.
 
-The assignment actions use a `4px` gap. Candidate choices use a `3px` gap inside a flexible, vertically scrollable region. Keep the order stable: header and mode, bridge/error message, slots 1–9, assignment actions, instruction, candidates, then the hardware hint.
+The key grid mirrors the keypad: three rows in numpad order (7 8 9 / 4 5 6 / 1 2 3) with `6px` gaps. Cells share the row width equally and are `68px` tall, with a `2px` stack of number, agent label and `State age`.
 
 ## Elevation & Depth
 
@@ -75,24 +75,23 @@ The mod applies no shadows. Depth comes from Herdr's tonal `chrome`, `raised`, `
 
 ## Shapes
 
-Buttons and slot selectors use a `5px` radius. Slots remain square and fixed-size; do not change their silhouette or let content resize them.
+Buttons and key cells use a `5px` radius. Key cells keep their grid position and height; content truncates rather than resizing them.
 
 ## Components
 
-### Slot rows
+### Key cells
 
-- The selector displays the stable number 1–9 and changes from `raised` to `selected` when chosen.
-- The primary line is the assigned agent label or **Unassigned**. The secondary line is one of **Unassigned**, **Idle**, **Working**, **Unread**, **Needs you**, **Error**, or **Unavailable**.
+- The number is the stable key 1–9 and pulses like the LED for Working and Needs you; the border and state line use the state color. Labels never pulse.
+- The label is the assigned agent, or **Empty** in `dim`. The state line is **Idle**, **Working**, **Unread**, **Needs you**, **Error** or **Unavailable**, followed by how long the agent has been observed in that state (`<1m`, `41m`, `6h`, `3d`).
 - A disconnected/loading machine retains its saved assignment as **Unavailable**. A confirmed closed agent releases its key, which may then be filled by a waiting agent.
-- **Show** appears only when the slot has a current address and is not unavailable. Do not render a no-op Show action.
+- Click jumps to the agent only for a key with a current address that is not unavailable; other keys have no click action.
+- Right-click opens **Replace key N**: candidate rows `Key N/Waiting · label · address`. Assigning moves an agent rather than duplicating it. With no candidates, show **Agents appear here when they report status.**
 
-### Assignment actions and candidates
+### Detail strip and legend
 
-- Actions use `9px` horizontal and `6px` vertical padding with a `5px` radius.
-- **Assign current → N** assigns the focused Herdr agent to the selected slot. **Next waiting** replaces that key with the first available waiting agent.
-- Assigning an agent to another slot moves it rather than duplicating it.
-- Candidate rows show `label · address`. Only live terminal candidates with reported status are included; subagents and agents without desktop panes remain eligible when they meet that rule.
-- When there are no candidates, show **Agents appear here when they report status.** in `muted` text.
+- The detail strip describes the hovered key, else the knob-highlighted key (for 4 s), else the agent M4 would jump to: title, then program · space/tab · branch · folder · age, with **Show** and **Peek** for live agents.
+- The legend states what the controls do now: M1's next mode; in agent mode with action firmware, M4's target (or nothing waiting) and the knob's highlight/jump/back; in number mode, knob volume; hold M5; other keys type.
+- The runtime copy sets the Dock badge to the count of agents that need you or finished unread, and clears it at zero.
 
 ### Transport and state feedback
 

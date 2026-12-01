@@ -22,7 +22,7 @@ The Q0 panel is opened rarely and its reassignment tools are never used. Repurpo
 
 ### Panel (mod/main.js, mod/model.js)
 
-- Grid of 9 key cells, fixed numpad order. Cell: number, agent label (truncated), `State age` (e.g. `Working 41m`, `Unread 2m`, `Needs you`, `Idle 6h`, `Unassigned`). Age = now − tab `working_since` when working, else now − tab `changed_at`; omitted when null. Minutes below an hour, hours below a day, then days; `<1m` under a minute.
+- Grid of 9 key cells, fixed numpad order. Cell: number, agent label (truncated), `State age` (e.g. `Working 41m`, `Unread 2m`, `Needs you`, `Idle 6h`). Age = now − when the runtime copy observed the agent enter its current state (shared `q0-agents.changed`, as Herdr's own Agents list does; tab `changed_at`/`working_since` describe a whole tab, not each agent). Minutes below an hour, hours below a day, then days; `<1m` under a minute.
 - Click a live key (address, not unavailable) → `agent.focus`. Empty/unavailable keys have no click handler. Right-click any key → popup "Replace key N" listing candidates (same `assign()` semantics as today) — preserves the overflow path DESIGN.md requires.
 - Detail strip shows, in priority: hovered key, else knob-highlighted key, else the M4 target. Fields: title, program, space/tab, branch, cwd, age; actions `Show` and `Peek` (`terminal.peek`), only for live keys.
 - Legend lines reflect current mode and firmware features: M1 (next mode), M4 (target label or "nothing waiting"), Knob (turn/press meaning, back target), hold M5, other keys type. M4/Knob lines appear only when the bridge reports the actions feature.

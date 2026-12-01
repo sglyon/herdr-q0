@@ -166,6 +166,11 @@
       "name": "Agent / number mode",
       "title": "Toggle Herdr agent slots and number entry (requires bridge)",
       "shortName": "Herdr"
+    },
+    {
+      "name": "Q0: Needs me",
+      "title": "Jump to whoever needs you (requires bridge, agent mode)",
+      "shortName": "Needs me"
     }
   ],
   "layouts": {
