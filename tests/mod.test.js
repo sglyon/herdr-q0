@@ -60,8 +60,8 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   assert.ok(ids.includes('show-1'));assert.ok(!ids.includes('show-2'));assert.ok(!ids.includes('q0-toggle'));
   ids.length=0;nativeMachines[0].layout='unavailable';view.render(cx);
   assert.ok(!ids.includes('show-1'));
-  // Holiday tree: a view-only copy whose lit ornament focuses its agent; dark/unavailable ones do nothing.
-  let treeTimers=0;currentProps={view:'tree',style:'holiday'};
+  // Seasonal art: a view-only copy whose lit key star/ornament focuses its agent; dark/unavailable ones do nothing.
+  let treeTimers=0;currentProps={view:'art',style:'nativity'};
   const tree=new main.namespace.default();tree.init({},{...cx,timer:{every(){treeTimers++}},spawn(){treeTimers++}});
   currentProps={};assert.equal(treeTimers,0);
   clicks.clear();ids.length=0;tree.render(cx);

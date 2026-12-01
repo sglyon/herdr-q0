@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" font-family="monospace">
+  <rect width="320" height="200" fill="#080c1e"/>
+  <rect x="0" y="0" width="78" height="200" fill="#0e1430"/>
+  <rect x="78" y="0" width="242" height="18" fill="#0e1430"/>
+  <rect x="86" y="24" width="226" height="168" rx="5" fill="#0b1026" stroke="#f2c94c"/>
+  <g fill="#5d6488"><rect x="8" y="12" width="48" height="4"/><rect x="8" y="24" width="56" height="4"/><rect x="8" y="36" width="40" height="4"/><rect x="8" y="48" width="52" height="4"/></g>
+  <text x="282" y="13" font-size="9" fill="#f2c94c">[Q0]</text>
+  <g font-size="8" text-anchor="middle">
+    <text x="39" y="104" fill="#6f8fd8">*  <tspan fill="#ffe08a">\|/</tspan>  <tspan fill="#d8d4c8">*</tspan></text>
+    <text x="39" y="113" fill="#ffe08a">-- * --</text>
+    <text x="39" y="122" fill="#ffe08a">/|\</text>
+    <text x="39" y="134" fill="#d9a441">__/ \__</text>
+    <text x="39" y="146"><tspan fill="#6f8fd8">o</tspan>  <tspan fill="#ffe08a">|</tspan>  <tspan fill="#d9a441">o</tspan></text>
+    <text x="39" y="156"><tspan fill="#6f8fd8">/|\</tspan><tspan fill="#ffe08a">(</tspan><tspan fill="#ffffff">o</tspan><tspan fill="#ffe08a">)</tspan><tspan fill="#d9a441">/|\</tspan></text>
+    <text x="39" y="166" fill="#d9a441">_[=]_</text>
+  </g>
+  <g font-size="8" fill="#d8d4c8"><text x="96" y="44">$ herdr</text><text x="96" y="56" fill="#f2c94c">Gloria in excelsis Deo</text></g>
+</svg>

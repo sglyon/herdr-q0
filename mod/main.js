@@ -7,20 +7,76 @@ const STATUS = "q0-agents.status";
 const PANEL = "q0-agents"; // Child id in the layout's panel-body stack, beside Files and Changes.
 const LABEL = { off: "Unassigned", idle: "Idle", working: "Working", done: "Unread", blocked: "Needs you", error: "Error", unavailable: "Unavailable" };
 
-// The holiday tree (q0-holiday layout): digits are ornaments for keys 1–9, lit like the keypad.
-// Each row is sky (7) · tree (13) · sky (7) columns, so the mono glyphs stay aligned.
-const TREE_ROWS = [
-  [" .   ' ", "      *      ", "  .   '"],
-  ["   '   ", "     >1<     ", " .     "],
-  [" .     ", "    >>2<<    ", "     ' "],
-  ["       ", "   >3<<>4<   ", "  .    "],
-  ["  '    ", "  >>5<<>6<<  ", "    .  "],
-  ["       ", " >7<>>8<<>9< ", "       "],
-  [" _oO_  ", "     |||     ", "  _Oo_ "],
-  [" |_|_| ", "     |||     ", " |_|_| "],
-  ["~~~~~~~", "~~~~~~~~~~~~~", "~~~~~~~"],
-];
-const GLYPH = "o@Oo@Oo@O";
+// Seasonal looks (props().style) for the q0-holiday and q0-nativity layouts. In each art grid the
+// digits are keys 1–9, drawn by ornament() and lit like the keypad; paint() colors every other glyph.
+// All rows of one art share a width so the mono glyphs stay aligned.
+const twinkle = (t, n) => ({ color: t.muted, loop: { from: 0.15, to: 0.9, period: 1900 + 700 * (n % 4) } });
+const STYLES = {
+  holiday: {
+    subtitle: () => `{:year ${new Date().getFullYear()}}`,
+    link: "ansi2", hover: "ansi10", heading: "ansi10", sub: "ansi2",
+    glyphs: "o@Oo@Oo@O",
+    art: [
+      " .   '       *        .   '",
+      "   '        >1<      .     ",
+      " .         >>2<<         ' ",
+      "          >3<<>4<     .    ",
+      "  '      >>5<<>6<<      .  ",
+      "        >7<>>8<<>9<        ",
+      " _oO_       |||       _Oo_ ",
+      " |_|_|      |||      |_|_| ",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    ],
+    // A green tree between a red and a gold present, under a twinkling sky.
+    paint(ch, row, col, t) {
+      if (col < 7 || col >= 20) {
+        const side = col >= 20 ? 1 : 0;
+        if (ch === "." || ch === "'") return twinkle(t, row + col);
+        if (ch === "~") return { color: t.dim };
+        return { color: "oO".includes(ch) ? (side ? t.ansi2 : t.done) : side ? t.done : t.ansi1 };
+      }
+      if (ch === "*") return { color: t.done, loop: { from: 0.55, to: 1, period: 1800 } };
+      if (ch === "|") return { color: t.ansi3, opacity: 0.55 };
+      if (ch === "~") return { color: t.dim };
+      return { color: (col - 7) % 2 ? t.ansi2 : t.ansi10 };
+    },
+  },
+  nativity: {
+    subtitle: () => "Gloria in excelsis Deo",
+    link: "accent", hover: "foreground", heading: "accent", sub: "muted",
+    glyphs: "*********",
+    art: [
+      " 1    .       \\ | /    .      2  ",
+      "  _     3    -- * --    4    .   ",
+      " \\o/     5    / | \\        6   . ",
+      " /_\\ .     .    |    7           ",
+      "        8       |  .         9   ",
+      "       ________/ \\________       ",
+      "      /         |         \\      ",
+      " o ? /     o    |    o     \\     ",
+      "/|\\| |    /|\\  (o)  /|\\    | o@@@",
+      "/ \\| |    /_\\  [=]  /_\\    |  ' '",
+      "_________________________________",
+    ],
+    // The Star of Bethlehem over the stable, its light falling on the manger: Mary in blue, the child,
+    // Joseph; an angel above the shepherd and his crook on the left, a sheep on the right.
+    paint(ch, row, col, t) {
+      if (ch === ".") return twinkle(t, row + col);
+      if (row <= 2 && col >= 13 && col <= 19)
+        return ch === "*" ? { color: t.done, loop: { from: 0.7, to: 1, period: 2400 } } : { color: t.done, opacity: 0.6 };
+      if (ch === "|" && col === 16) return { color: t.done, opacity: 0.35 };
+      if (row <= 3 && col <= 3) return row === 1 ? { color: t.done } : { color: t.ansi15, opacity: 0.9 };
+      if (row === 8 && col >= 15 && col <= 17) return { color: ch === "o" ? t.ansi15 : t.done };
+      if (row === 9 && col >= 15 && col <= 17) return { color: t.ansi3 };
+      if (row >= 7 && row <= 9 && col >= 10 && col <= 12) return { color: t.ansi4 };
+      if (row >= 7 && row <= 9 && col >= 20 && col <= 22) return { color: t.ansi3, opacity: 0.85 };
+      if (row >= 7 && row <= 9 && col <= 2) return { color: t.ansi6 };
+      if (row >= 7 && row <= 9 && col === 3) return { color: t.ansi3, opacity: 0.75 };
+      if (row >= 8 && row <= 9 && col >= 29) return ch === "@" ? { color: t.ansi15, opacity: 0.9 } : { color: t.muted };
+      return { color: t.ansi3, opacity: 0.5 };
+    },
+  },
+};
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -43,12 +99,12 @@ function togglePanel() {
 }
 
 // Copies by props().view: none = the always-shown tab-bar toggle, which owns the runtime (heartbeat,
-// bridge, commands) because a hidden block never starts; "panel" and "tree" only display and edit.
+// bridge, commands) because a hidden block never starts; "panel" and "art" only display and edit.
 export default class Q0Agents extends View {
   init(_props, cx) {
     this.selected = 1;
     this.view = props()?.view;
-    this.holiday = props()?.style === "holiday";
+    this.style = STYLES[props()?.style] ?? null;
     if (this.view) return;
     this.enabled = shared("q0-agents.enabled") !== false;
     this.bridge = "Bridge not running";
@@ -150,11 +206,11 @@ export default class Q0Agents extends View {
     else notify({ title: "Select an agent first", body: "Focus an agent in Herdr, then assign it to a number.", level: "info" });
   }
 
-  // Holiday links read as Advent of Code's: green [bracketed] text that brightens on hover.
+  // Seasonal links read as Advent of Code's: [bracketed] text in the style's link color, brighter on hover.
   button(id, text, action, t, bracket = true) {
     const el = div().id(id).px(9).py(6).rounded(5).text_size(12).cursor_pointer().on_click(action);
-    return this.holiday
-      ? el.text_color(t.ansi2).hover(s => s.text_color(t.ansi10)).child(bracket ? `[${text}]` : text)
+    return this.style
+      ? el.text_color(t[this.style.link]).hover(s => s.text_color(t[this.style.hover])).child(bracket ? `[${text}]` : text)
       : el.text_color(t.foreground).hover(s => s.bg(t.hover)).child(text);
   }
 
@@ -178,22 +234,22 @@ export default class Q0Agents extends View {
   render(cx) {
     const saved = this.refresh();
     const t = theme();
-    return this.view === "panel" ? this.renderPanel(saved, t) : this.view === "tree" ? this.renderTree(t) : this.renderToggle(t);
+    return this.view === "panel" ? this.renderPanel(saved, t) : this.view === "art" ? this.renderArt(t) : this.renderToggle(t);
   }
 
   renderToggle(t) {
     const on = panelOpen();
     const status = shared(STATUS);
     const stars = this.cached.slots.filter(s => s.state === "done").length;
-    const tint = status?.error ? t.ansi1 : this.holiday ? t.ansi2 : on ? t.foreground : t.muted;
+    const tint = status?.error ? t.ansi1 : this.style ? t[this.style.link] : on ? t.foreground : t.muted;
     return h_flex().size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border).child(
       h_flex().id("q0-toggle").h(26).px(8).gap(4).flex_none().items_center().rounded(6).text_size(12)
         .bg(on ? t.selected : t.chrome).text_color(tint)
         .hover(s => s.bg(t.hover)).tooltip(status?.text || "Q0 agents")
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => togglePanel()).child(this.holiday ? "[Q0]" : "Q0")
+        .on_click(() => togglePanel()).child(this.style ? "[Q0]" : "Q0")
         // Unread finished agents are the stars still to collect.
-        .when(this.holiday && stars > 0, el => el.child(div().text_color(t.done).child(`${stars}*`))));
+        .when(Boolean(this.style) && stars > 0, el => el.child(div().text_color(t.done).child(`${stars}*`))));
   }
 
   // Ornaments mirror the keypad lights; a lit one focuses its agent when clicked.
@@ -207,29 +263,22 @@ export default class Q0Agents extends View {
       .when(this.enabled && s.state === "working", el => el.loop("opacity", { from: 0.35, to: 1, period: 1400 }))
       .when(this.enabled && s.state === "blocked", el => el.loop("opacity", { from: 0.3, to: 1, period: 800 }))
       .when(live, el => el.cursor_pointer().hover(st => st.bg(t.hover)).on_click(() => run("agent.focus", { terminal: s.address })))
-      .child(GLYPH[slot - 1]);
+      .child(this.style.glyphs[slot - 1]);
   }
 
-  renderTree(t) {
+  renderArt(t) {
     const sidebar = find(layout(), "sidebar")?.size?.px ?? Infinity;
-    const base = v_flex().size_full().bg(t.chrome).items_center().justify_center().text_size(13).font_family("JetBrains Mono");
-    // The collapsed rail has no room for the tree: hang the ornaments as a garland under the star.
+    const base = v_flex().size_full().bg(t.chrome).items_center().justify_center().text_size(12).line_height("15px").font_family("JetBrains Mono");
+    // The collapsed rail has no room for the art: hang the keys as a string of lights under a star.
     if (sidebar < 160) return base.text_size(11).child(div().text_color(t.done).child("*"))
       .children([1,2,3,4,5,6,7,8,9].map(slot => this.ornament(slot, t)));
-    const cell = (text, color) => div().whitespace_nowrap().text_color(color).child(text);
-    const twinkle = (ch, i) => cell(ch, t.muted).loop("opacity", { from: 0.15, to: 0.9, period: 1900 + 700 * (i % 4) });
-    // Left sky holds a red present with gold bows; the right one is gold with green bows.
-    const sky = (text, row, side) => h_flex().children([...text].map((ch, i) =>
-      ch === "." || ch === "'" ? twinkle(ch, row + i + side) : ch === "~" ? cell(ch, t.dim)
-        : cell(ch, "oO".includes(ch) ? (side ? t.ansi2 : t.done) : side ? t.done : t.ansi1)));
-    const tree = (text) => h_flex().children([...text].map((ch, i) =>
-      /[1-9]/.test(ch) ? this.ornament(Number(ch), t)
-        : ch === "*" ? cell(ch, t.done).loop("opacity", { from: 0.55, to: 1, period: 1800 })
-        : ch === "|" ? cell(ch, t.ansi3).opacity(0.55)
-        : ch === "~" ? cell(ch, t.dim)
-        : cell(ch, i % 2 ? t.ansi2 : t.ansi10)));
-    return base.children(TREE_ROWS.map(([left, middle, right], row) =>
-      h_flex().children([sky(left, row, 0), tree(middle), sky(right, row, 1)])));
+    const cell = (ch, row, col) => {
+      const p = this.style.paint(ch, row, col, t);
+      const el = div().whitespace_nowrap().text_color(p.color).child(ch);
+      return p.loop ? el.loop("opacity", p.loop) : p.opacity ? el.opacity(p.opacity) : el;
+    };
+    return base.children(this.style.art.map((line, row) => h_flex().children([...line].map((ch, col) =>
+      /[1-9]/.test(ch) ? this.ornament(Number(ch), t) : cell(ch, row, col)))));
   }
 
   renderPanel(saved, t) {
@@ -247,17 +296,17 @@ export default class Q0Agents extends View {
           div().truncate().text_size(12).text_color(t.foreground).child(s.label),
           div().text_size(11).text_color(color(s.state)).child(LABEL[s.state]),
         ]),
-        ...(this.holiday && s.state === "done" ? [div().text_size(12).text_color(t.done).child("**")] : []),
+        ...(this.style && s.state === "done" ? [div().text_size(12).text_color(t.done).child("**")] : []),
         ...(s.address && s.state !== "unavailable"
           ? [this.button(`show-${slot}`, "Show", () => run("agent.focus", { terminal: s.address }), t)] : []),
       ]);
     };
     return v_flex().size_full().min_h(0).bg(t.chrome).p(14).gap(12).text_size(13).children([
       h_flex().items_center().justify_between().children([
-        this.holiday
+        this.style
           ? h_flex().gap(8).items_center().children([
-            div().font_semibold().text_color(t.ansi10).child("Herdr Q0"),
-            div().text_size(11).text_color(t.ansi2).child(`{:year ${new Date().getFullYear()}}`)])
+            div().font_semibold().text_color(t[this.style.heading]).child("Herdr Q0"),
+            div().text_size(11).text_color(t[this.style.sub]).child(this.style.subtitle())])
           : div().font_semibold().child("Q0 agents"),
         this.button("mode", this.enabled ? "Agent mode" : "Number mode", (_e, cx) => {
           this.setMode(shared("q0-agents.enabled") === false, cx);

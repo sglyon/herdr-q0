@@ -1,5 +1,5 @@
 import unittest
-from q0_layout import HOLIDAY, PANEL, TOGGLE, TREE, find, holiday_layout, owns, q0_keys, q0_layout
+from q0_layout import ART, PANEL, STYLES, TOGGLE, find, owns, q0_keys, q0_layout, styled_layout
 
 
 def main_layout(*extra):
@@ -48,29 +48,33 @@ class Q0LayoutTests(unittest.TestCase):
     def test_ctrl_q_binding_is_scoped_to_q0_layouts_and_respects_existing_choice(self):
         keys = {"global": {"cmd-b": "layout.toggle:sidebar"}}
         result = q0_keys(keys)
-        self.assertEqual(result["layout:q0-agents"], {"ctrl-q": "q0-agents.toggle"})
-        self.assertEqual(result[f"layout:{HOLIDAY}"], {"ctrl-q": "q0-agents.toggle"})
+        for name in ("q0-agents", "q0-holiday", "q0-nativity"):
+            self.assertEqual(result[f"layout:{name}"], {"ctrl-q": "q0-agents.toggle"})
         self.assertEqual(result["global"], keys["global"])
         self.assertNotIn("layout:q0-agents", keys)
         self.assertEqual(q0_keys(result), result)
-        mine = {"layout:q0-agents": {"ctrl-q": "terminal"}, f"layout:{HOLIDAY}": {"ctrl-q": "terminal"}}
+        mine = {f"layout:q0-{s}": {"ctrl-q": "terminal"} for s in ("agents", *STYLES)}
         self.assertEqual(q0_keys(mine), mine)
 
-    def test_holiday_variant_keeps_q0_controls_and_adds_theme_and_tree(self):
+    def test_seasonal_variants_keep_q0_controls_and_add_theme_and_art(self):
         q0 = q0_layout(main_layout())
-        result = holiday_layout(q0)
-        self.assertEqual((result["theme"], result["ui_font"]), (HOLIDAY, "JetBrains Mono"))
+        self.assertEqual(STYLES, ("holiday", "nativity"))
+        for style in STYLES:
+            result = styled_layout(q0, style)
+            self.assertEqual((result["theme"], result["ui_font"]), (f"q0-{style}", "JetBrains Mono"))
+            sidebar, _ = find(result, "sidebar")
+            self.assertEqual([c["id"] for c in sidebar["children"]], ["sidebar-lists", ART, "sidebar-footer"])
+            self.assertEqual(find(result, ART)[0]["content"]["props"], {"view": "art", "style": style})
+            # Runtime toggle still mounted (keypad keeps working); both Q0 copies get the style.
+            self.assertEqual(find(result, TOGGLE)[0]["content"], {"mod": "q0-agents", "props": {"style": style}})
+            self.assertEqual(find(result, TOGGLE)[0]["size"], {"px": 84})
+            self.assertEqual(find(result, PANEL)[0]["content"]["props"], {"view": "panel", "style": style})
+            self.assertEqual(styled_layout(result, style), result)
+            self.assertTrue(owns(result))
         self.assertNotIn("theme", q0)  # The everyday layout keeps the person's theme.
-        sidebar, _ = find(result, "sidebar")
-        self.assertEqual([c["id"] for c in sidebar["children"]], ["sidebar-lists", TREE, "sidebar-footer"])
-        self.assertEqual(find(result, TREE)[0]["content"]["props"], {"view": "tree", "style": "holiday"})
-        # Runtime toggle still mounted (keypad keeps working); both Q0 copies get the holiday style.
-        self.assertEqual(find(result, TOGGLE)[0]["content"], {"mod": "q0-agents", "props": {"style": "holiday"}})
-        self.assertEqual(find(result, TOGGLE)[0]["size"], {"px": 84})
-        self.assertEqual(find(result, PANEL)[0]["content"]["props"], {"view": "panel", "style": "holiday"})
-        self.assertEqual(holiday_layout(result), result)
         with self.assertRaisesRegex(ValueError, "sidebar"):
-            holiday_layout({"id": "root", "children": [c for c in main_layout()["children"] if c["id"] != "sidebar"]})
+            styled_layout({"id": "root", "children": [c for c in main_layout()["children"] if c["id"] != "sidebar"]},
+                          "nativity")
 
 
 if __name__ == "__main__":

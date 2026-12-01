@@ -5,14 +5,14 @@ TOGGLE = "q0-toggle"
 PANEL = "q0-agents"
 LEGACY = "q0-control-panel"
 KEY = "ctrl-q"
-HOLIDAY = "q0-holiday"
-TREE = "q0-holiday-tree"
+STYLES = ("holiday", "nativity")  # Seasonal variants: layout q0-<style>, theme q0-<style>.
+ART = "q0-art"
 
 
 def q0_keys(keys):
     """Bind ctrl-q to the panel toggle only while a Q0 layout shows; keep any existing choice."""
     result = copy.deepcopy(keys)
-    for name in (PANEL, HOLIDAY):
+    for name in (PANEL, *(f"q0-{s}" for s in STYLES)):
         result.setdefault(f"layout:{name}", {}).setdefault(KEY, "q0-agents.toggle")
     return result
 
@@ -53,20 +53,21 @@ def q0_layout(layout):
     return result
 
 
-def holiday_layout(layout):
-    """The Q0 layout in a holiday-night look: its own theme, mono UI text, an ASCII tree in the sidebar."""
+def styled_layout(layout, style):
+    """The Q0 layout in a seasonal look: its own theme, mono UI text, ASCII art in the sidebar."""
+    name = f"q0-{style}"
     result = q0_layout(layout)
     sidebar, _ = find(result, "sidebar")
     if sidebar is None:
         raise ValueError("Layout lacks the sidebar; clone it from Herdr's main layout")
-    result.update({"theme": HOLIDAY, "ui_font": "JetBrains Mono", "preview": f"layouts/{HOLIDAY}.svg"})
+    result.update({"theme": name, "ui_font": "JetBrains Mono", "preview": f"layouts/{name}.svg"})
     for id in (TOGGLE, PANEL):
         content = find(result, id)[0]["content"]
-        content["props"] = {**content.get("props", {}), "style": "holiday"}
+        content["props"] = {**content.get("props", {}), "style": style}
     find(result, TOGGLE)[0]["size"] = {"px": 84}  # Room for "[Q0] 9*".
-    if find(result, TREE)[0] is None:
+    if find(result, ART)[0] is None:
         children = sidebar["children"]
         at = next((i for i, c in enumerate(children) if c.get("id") == "sidebar-footer"), len(children))
-        children.insert(at, {"id": TREE, "type": "block", "size": {"px": 175},
-                             "content": {"mod": "q0-agents", "props": {"view": "tree", "style": "holiday"}}})
+        children.insert(at, {"id": ART, "type": "block", "size": {"px": 185},
+                             "content": {"mod": "q0-agents", "props": {"view": "art", "style": style}}})
     return result
