@@ -27,6 +27,7 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
     readTextFile:async p=>files.get(p)??null,writeTextFile:async(p,text,expected)=>{
       assert.equal(files.get(p)??null,expected);files.set(p,text);
     }};
+  let currentProps={};host.props=()=>currentProps;host.layout=()=>({id:'root',children:[]});
   const synthetic=(exports)=>new vm.SyntheticModule(Object.keys(exports),function(){for(const [k,v]of Object.entries(exports))this.setExport(k,v)},{context});
   const model=new vm.SourceTextModule(await readFile(new URL('../mod/model.js',import.meta.url),'utf8'),{context});
   await model.link(()=>{});await model.evaluate();
@@ -37,6 +38,10 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   let tick;
   const cx={timer:{every(_ms,fn){tick=fn}},spawn(fn){fn(cx).catch(e=>errors.push(e))},notify(){},stop_propagation(){}};
   const mod=new main.namespace.default();mod.init({},cx);mod.render(cx);
+  // The panel copy only views: no second heartbeat or command consumer.
+  let panelTimers=0;currentProps={view:'panel'};
+  const view=new main.namespace.default();view.init({view:'panel'},{...cx,timer:{every(){panelTimers++}},spawn(){panelTimers++}});
+  currentProps={};assert.equal(panelTimers,0);
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   tick(cx);await flush();
   let s=JSON.parse(files.get('/herdr/mods/q0-agents/.state.json'));
@@ -47,9 +52,11 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   const revision=s.revision;
   mod.render(cx);tick(cx);await flush();
   assert.equal(JSON.parse(files.get('/herdr/mods/q0-agents/.state.json')).revision,revision);
-  assert.ok(ids.includes('show-1'));assert.ok(!ids.includes('show-2'));
-  ids.length=0;nativeMachines[0].layout='unavailable';mod.render(cx);
-  assert.ok(!ids.includes('show-1'));nativeMachines[0].layout='ready';mod.render(cx);
+  assert.ok(ids.includes('q0-toggle'));assert.ok(!ids.includes('show-1'));
+  ids.length=0;view.render(cx);
+  assert.ok(ids.includes('show-1'));assert.ok(!ids.includes('show-2'));assert.ok(!ids.includes('q0-toggle'));
+  ids.length=0;nativeMachines[0].layout='unavailable';view.render(cx);
+  assert.ok(!ids.includes('show-1'));nativeMachines[0].layout='ready';view.render(cx);
   deliver(`select-${revision-1}-1`);await flush();assert.equal(calls.length,0);
   deliver(`select-${revision}-1`);await flush();assert.equal(calls[0][0],'agent.focus');
   nativeAgents[0].status='idle';mod.render(cx);tick(cx);await flush();
@@ -78,6 +85,7 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   assert.match(mod.lifecycleError,/launcher unavailable/);
   now+=5001;launchResult={code:0,stdout:"paused",stderr:""};
   tick(cx);await flush();assert.match(mod.lifecycleError,/paused/);
+  assert.match(saved.get('q0-agents.status').text,/paused/); // Shared for the panel copy.
   now+=5001;launchResult={code:0,stdout:"started",stderr:""};
   tick(cx);await flush();assert.equal(mod.lifecycleError,"");
   assert.equal(launches.length,4); // A failed/exited bridge is retried; no overlapping launcher.

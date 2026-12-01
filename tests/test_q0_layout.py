@@ -1,0 +1,48 @@
+import unittest
+from q0_layout import PANEL, TOGGLE, find, owns, q0_layout
+
+
+def main_layout(*extra):
+    return {"id": "root", "type": "row", "children": [
+        {"id": "sidebar", "type": "column", "children": []},
+        {"id": "work", "type": "column", "children": [
+            {"id": "tabs", "type": "block", "content": {"mod": "tabs"}, "size": {"px": 42}, "window_drag": True},
+            {"id": "work-body", "type": "row", "children": [
+                {"id": "main", "type": "block", "content": {"tab": "active"}},
+                {"id": "panel", "type": "column", "hidden": True, "children": [
+                    {"id": "panel-body", "type": "stack", "active": "files", "children": [
+                        {"id": "files", "type": "block", "content": {"mod": "files"}},
+                        {"id": "changes", "type": "block", "content": {"mod": "changes"}}]}]}]}]},
+        *extra]}
+
+
+class Q0LayoutTests(unittest.TestCase):
+    def test_legacy_fixed_column_becomes_tab_bar_toggle_and_side_panel(self):
+        legacy = main_layout({"id": "q0-control-panel", "type": "block", "content": {"mod": "q0-agents"}})
+        self.assertTrue(owns(legacy))
+        result = q0_layout(legacy)
+        self.assertIsNone(find(result, "q0-control-panel")[0])
+        body, _ = find(result, "panel-body")
+        self.assertEqual([c["id"] for c in body["children"]], ["files", "changes", PANEL])
+        self.assertEqual(body["children"][-1]["content"], {"mod": "q0-agents", "props": {"view": "panel"}})
+        self.assertEqual(body["active"], "files")
+        row, work = find(result, "tabs-row")
+        self.assertEqual(work["id"], "work")
+        self.assertEqual(row["size"], {"px": 42})
+        self.assertEqual([c["id"] for c in row["children"]], ["tabs", TOGGLE])
+        self.assertNotIn("size", row["children"][0])  # Tabs take what the toggle leaves.
+        self.assertEqual(row["children"][1]["content"], {"mod": "q0-agents"})  # Runtime copy, always shown.
+        self.assertTrue(find(result, "panel")[0]["hidden"])
+        self.assertTrue(owns(result))
+        self.assertEqual(q0_layout(result), result)
+        self.assertIn({"id": "q0-control-panel", "type": "block", "content": {"mod": "q0-agents"}},
+                      legacy["children"])  # Input untouched.
+
+    def test_unrelated_layout_is_not_owned_and_unknown_shape_fails_closed(self):
+        self.assertFalse(owns(main_layout()))
+        with self.assertRaisesRegex(ValueError, "tab bar or side panel"):
+            q0_layout({"id": "root", "children": []})
+
+
+if __name__ == "__main__":
+    unittest.main()

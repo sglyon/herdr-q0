@@ -1,11 +1,27 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, machines, focused, theme, shared, setShared, appHome, nextCommand, run, notify, readTextFile, writeTextFile, exec } from "herdr";
+import { agents, terminals, machines, focused, theme, shared, setShared, appHome, nextCommand, run, notify, readTextFile, writeTextFile, exec, props, layout } from "herdr";
 import { STORE, assignments, candidates, snapshot, assign, reconcile, nextRevision } from "./model.js";
 
+const STATUS = "q0-agents.status";
+const PANEL = "q0-agents"; // Child id in the layout's panel-body stack, beside Files and Changes.
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Two copies: the always-shown tab-bar toggle owns the runtime (heartbeat, bridge, commands),
+// because a hidden block never starts. The panel copy ({view: "panel"}) only displays and edits.
 export default class Q0Agents extends View {
   init(_props, cx) {
     this.selected = 1;
+    this.panel = props()?.view === "panel";
+    if (this.panel) return;
     this.enabled = shared("q0-agents.enabled") !== false;
     this.bridge = "Bridge not running";
     this.error = "";
@@ -56,12 +72,19 @@ export default class Q0Agents extends View {
           const b = JSON.parse(await readTextFile(`${this.directory}/.bridge-status.json`));
           if (b && Date.now() - b.timestamp < 4000) label = b.message;
         } catch (_) { /* Bridge may not be installed or started yet. */ }
-        if (this.bridge !== label || this.error) { this.bridge = label; this.error = ""; cx.notify(); }
+        if (this.bridge !== label || this.error) { this.bridge = label; this.error = ""; this.publish(); }
       } catch (e) {
         const message = `Cannot update keyboard: ${String(e)}`;
-        if (this.error !== message) { this.error = message; cx.notify(); }
+        if (this.error !== message) { this.error = message; this.publish(); }
       } finally { this.busy = false; }
     });
+  }
+
+  // Shared so the panel copy can show it; written only on change (every mod re-renders).
+  publish() {
+    const text = this.error || this.lifecycleError || this.bridge, error = Boolean(this.error);
+    const s = shared(STATUS);
+    if (s?.text !== text || s?.error !== error) setShared(STATUS, { text, error });
   }
 
   manageBridge(cx) {
@@ -76,7 +99,7 @@ export default class Q0Agents extends View {
         if (result.code !== 0) throw new Error(result.stderr || "Bridge launcher failed");
         this.lifecycleError = result.stdout.trim() === "paused" ? "Bridge paused for maintenance" : "";
       } catch (e) { this.lifecycleError = `Cannot supervise bridge: ${String(e)}`; }
-      finally { this.launchBusy = false; cx.notify(); }
+      finally { this.launchBusy = false; this.publish(); }
     });
   }
 
@@ -103,18 +126,44 @@ export default class Q0Agents extends View {
       .cursor_pointer().hover(s => s.bg(t.hover)).on_click(action).child(text);
   }
 
-  render(cx) {
-    const t = theme();
+  // Reconciliation is idempotent, so both copies may run it; only the toggle exports the snapshot.
+  refresh() {
     const terminalList = terminals();
     const machineList = machines();
     this.all = candidates(agents(), terminalList, machineList);
     const previous = assignments(shared(STORE));
     const saved = reconcile(previous, this.all, terminalList, machineList);
     if (saved !== previous) setShared(STORE, saved);
-    const keyByAddress = new Map(saved.slots.flatMap((s, i) => s ? [[s.address, i + 1]] : []));
-    const waiting = this.all.filter(a => !keyByAddress.has(a.address) && a.state !== "unavailable");
     this.enabled = shared("q0-agents.enabled") !== false;
     this.cached = snapshot(saved, this.all, this.enabled);
+    return saved;
+  }
+
+  render(cx) {
+    const saved = this.refresh();
+    return this.panel ? this.renderPanel(saved, theme()) : this.renderToggle(theme());
+  }
+
+  // Mirrors the tab bar's Files/Changes buttons: select our stack child and show the panel, or hide it.
+  renderToggle(t) {
+    const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
+    const on = Boolean(panel && !panel.hidden && body?.active === PANEL);
+    const status = shared(STATUS);
+    return h_flex().size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border).child(
+      h_flex().id("q0-toggle").h(26).px(8).flex_none().items_center().rounded(6).text_size(12)
+        .bg(on ? t.selected : t.chrome).text_color(status?.error ? t.ansi1 : on ? t.foreground : t.muted)
+        .hover(s => s.bg(t.hover)).tooltip(status?.text || "Q0 agents")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click(() => {
+          if (on) run("layout.hide", { id: "panel" });
+          else { run("layout.select", { stack: "panel-body", child: PANEL }); run("layout.show", { id: "panel" }); }
+        }).child("Q0"));
+  }
+
+  renderPanel(saved, t) {
+    const keyByAddress = new Map(saved.slots.flatMap((s, i) => s ? [[s.address, i + 1]] : []));
+    const waiting = this.all.filter(a => !keyByAddress.has(a.address) && a.state !== "unavailable");
+    const status = shared(STATUS);
     const color = s => s === "error" ? t.ansi1 : s === "unavailable" ? t.dim : t[s] || t.muted;
     const label = { off: "Unassigned", idle: "Idle", working: "Working", done: "Unread", blocked: "Needs you", error: "Error", unavailable: "Unavailable" };
     const row = slot => {
@@ -138,7 +187,7 @@ export default class Q0Agents extends View {
           this.setMode(shared("q0-agents.enabled") === false, cx);
         }, t),
       ]),
-      div().text_size(11).text_color(this.error ? t.ansi1 : t.muted).child(this.error || this.lifecycleError || this.bridge),
+      div().text_size(11).text_color(status?.error ? t.ansi1 : t.muted).child(status?.text || "Bridge not running"),
       v_flex().id("slots").gap(6).children([1,2,3,4,5,6,7,8,9].map(row)),
       h_flex().gap(4).children([
         this.button("assign-current", `Assign current → ${this.selected}`, (_e, cx) => this.assignCurrent(this.selected, cx), t),

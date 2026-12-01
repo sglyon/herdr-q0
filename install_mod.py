@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from install_sidebar import install_sidebar, sidebar_layout
+from q0_layout import owns, q0_layout
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--app-path', type=Path, help='Herdr.app bundle for foreground activation')
@@ -41,21 +42,14 @@ status=json.loads(subprocess.check_output(['herdr-app','status']))
 name='q0-agents'
 layout=home/'layouts'/f'{name}.json'
 if layout.exists():
-    existing=json.loads(layout.read_text())
-    if not any(c.get('id')=='q0-control-panel' for c in existing.get('children',[])):
+    if not owns(json.loads(layout.read_text())):
         raise SystemExit('Refusing to replace an unrelated q0-agents layout')
     subprocess.run(['herdr-app','do','layout.switch','--name',name],check=True)
 else:
     (root/'backups'/'herdr-before-install.json').write_text(json.dumps(status,indent=2)+'\n')
     subprocess.run(['herdr-app','do','layout.clone',json.dumps({'name':'main','as':name})],check=True)
-    data=json.loads(layout.read_text())
-    data['children'].append({'id':'q0-control-panel','type':'block','size':{'px':380},'min':340,'max':560,
-                             'content':{'mod':'q0-agents'}})
-    layout.write_text(json.dumps(data,indent=2)+'\n')
-    subprocess.run(['herdr-app','do','layout.set',json.dumps({'layout':data})],check=True)
-    shutil.copy2(layout,root/'q0-agents-layout.json')
 data=json.loads(layout.read_text())
-decorated=sidebar_layout(data)
+decorated=q0_layout(sidebar_layout(data))
 if decorated != data:
     subprocess.run(['herdr-app','do','layout.set',json.dumps({'layout':decorated})],check=True)
 print('Installed Q0 controller and Agents sidebar badges. Shipped files unchanged. No firmware flashed.')

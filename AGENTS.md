@@ -17,12 +17,12 @@ Read [README.md](README.md) for installation and controls, and use the repo-loca
 | Area | Files |
 | --- | --- |
 | Agent discovery, slot allocation, revisions | `mod/model.js` |
-| Native panel, shared persistence, state export, commands | `mod/main.js`, `mod/mod.json` |
+| Tab-bar toggle (runtime host), side-panel view, shared persistence, state export, commands | `mod/main.js`, `mod/mod.json` |
 | Agents sidebar badges and upstream refresh | `sidebar/badges.js`, `install_sidebar.py` |
 | USB framing, freshness, focus, bridge lifecycle | `bridge.py`, `bridge_lifecycle.py` |
 | Keys, final-frame LEDs, mode acknowledgement | `firmware/keymap.c`, `firmware/protocol.h`, `firmware/config.h` |
 | VIA layout/key labels and build options | `firmware/via-definition.json`, `firmware/rules.mk` |
-| Personal mod/layout installation | `install_mod.py` |
+| Personal mod/layout installation and layout migration | `install_mod.py`, `q0_layout.py` |
 | Optional launch agent generation/install/start/stop | `configure_service.py` |
 | Read-only VIA backup / explicitly requested restore | `via_config.py` |
 | Pinned build and artifact hashes; never flashes | `build.py`, `build-manifest.json` |
