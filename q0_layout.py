@@ -9,19 +9,32 @@ STYLES = ("holiday", "nativity")  # Seasonal variants: layout q0-<style>, theme 
 ART = "q0-art"
 
 
-def q0_keys(keys):
+def q0_keys(keys, extra=()):
     """Bind ctrl-q to the panel toggle only while a Q0 layout shows; keep any existing choice."""
     result = copy.deepcopy(keys)
-    for name in (PANEL, *(f"q0-{s}" for s in STYLES)):
+    for name in (PANEL, *(f"q0-{s}" for s in STYLES), *extra):
         result.setdefault(f"layout:{name}", {}).setdefault(KEY, "q0-agents.toggle")
     return result
 
 
 def owns(layout):
-    """True when the layout already carries a Q0 mount (current or the old fixed column)."""
+    """True when the layout already carries a Q0 mount (current, floating, or the old fixed column)."""
     def visit(node):
-        return node.get("id") in (TOGGLE, LEGACY) or any(visit(c) for c in node.get("children", []))
+        return node.get("id") in (TOGGLE, LEGACY) or any(visit(c) for c in node.get("children", []) + node.get("floating", []))
     return visit(layout)
+
+
+def mount(layout):
+    """Mount Q0 in any personal layout. A clone of Herdr's main layout gets the tab-bar toggle and side
+    panel; any other layout gets a floating toggle (the runtime host) that opens the panel as a dialog."""
+    tabs, _ = find(layout, "tabs")
+    if tabs is not None and find(layout, "panel-body")[0] is not None:
+        return q0_layout(layout)
+    result = copy.deepcopy(layout)
+    if not owns(result):
+        result.setdefault("floating", []).append(
+            {"id": TOGGLE, "content": {"mod": "q0-agents"}, "edge": "bottom", "align": "end"})
+    return result
 
 
 def find(node, id):

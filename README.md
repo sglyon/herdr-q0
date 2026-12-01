@@ -41,6 +41,8 @@ The installer also creates two seasonal versions of the same layout, each with i
 
 Everything else (Q0 panel, Ctrl-Q, keypad, bridge) works as in `q0-agents`. Switch with Ctrl-Shift-L or `herdr-app do layout.switch '{"name":"q0-nativity"}'`; re-running the installer keeps you on a seasonal layout if it is showing.
 
+Herdr runs a mod only while the shown layout includes it, so the keypad works only in layouts that carry Q0. To add it to other personal layouts (for example [Board](https://herdr.dev/layouts/herdrdev/board)), pass their names: `.venv/bin/python install_mod.py --layouts board`. A layout cloned from Herdr's main layout gets the tab-bar button and side panel; any other layout gets a floating **Q0** button (bottom right; drag it anywhere, Herdr remembers the spot) that opens the panel as a dialog. Ctrl-Q works there too. Herdr's built-in layouts are refused because Herdr replaces them on start; clone one first. Reinstalling a layout from herdr.dev removes its button until you run the installer again.
+
 Installation configures the panel to start and supervise the USB bridge automatically. It runs only while the panel exports fresh state; closing Herdr or removing the panel makes it exit once its heartbeat expires after three seconds; an in-flight USB or desktop command can delay process exit. The panel retries a stopped bridge every five seconds. No login service is required. Installation does not flash the keyboard. Pass `--app-path /path/to/Herdr.app` to the installer for a custom app location.
 
 ## After a Herdr update

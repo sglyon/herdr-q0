@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, machines, focused, theme, shared, setShared, appHome, nextCommand, run, notify, readTextFile, writeTextFile, exec, props, layout } from "herdr";
+import { agents, terminals, machines, focused, theme, shared, setShared, appHome, nextCommand, run, notify, readTextFile, writeTextFile, exec, props, layout, openOverlay, closeOverlay, placement } from "herdr";
 import { STORE, assignments, candidates, snapshot, assign, reconcile, nextRevision } from "./model.js";
 
 const STATUS = "q0-agents.status";
@@ -92,9 +92,16 @@ function panelOpen() {
   return Boolean(panel && !panel.hidden && body?.active === PANEL);
 }
 
+const DIALOG = "q0-agents.dialog"; // Open panel dialog's overlay id, for layouts without a side panel.
+
 // Mirrors the tab bar's Files/Changes buttons: select our stack child and show the panel, or hide it.
-function togglePanel() {
-  if (panelOpen()) run("layout.hide", { id: "panel" });
+// Layouts without that side panel (e.g. Board) show the panel as a dialog instead.
+function togglePanel(style) {
+  if (!find(find(layout(), "panel-body"), PANEL)) {
+    const open = shared(DIALOG);
+    if (open) { closeOverlay(open); setShared(DIALOG, null); }
+    else setShared(DIALOG, openOverlay({ mod: "q0-agents", kind: "dialog", width: 420, height: 0.85, props: { view: "panel", style } }));
+  } else if (panelOpen()) run("layout.hide", { id: "panel" });
   else { run("layout.select", { stack: "panel-body", child: PANEL }); run("layout.show", { id: "panel" }); }
 }
 
@@ -104,8 +111,11 @@ export default class Q0Agents extends View {
   init(_props, cx) {
     this.selected = 1;
     this.view = props()?.view;
-    this.style = STYLES[props()?.style] ?? null;
+    this.styleName = props()?.style;
+    this.style = STYLES[this.styleName] ?? null;
+    this.overlay = props()?.overlay; // Set when the panel shows as a dialog.
     if (this.view) return;
+    if (shared(DIALOG)) setShared(DIALOG, null); // Dialogs don't survive a restart or layout switch.
     this.enabled = shared("q0-agents.enabled") !== false;
     this.bridge = "Bridge not running";
     this.error = "";
@@ -135,10 +145,15 @@ export default class Q0Agents extends View {
         if (a) this.assignCurrent(Number(a[1]), cx);
         const clear = /^clear-([1-9])$/.exec(command);
         if (clear) this.save(Number(clear[1]), null, cx);
-        if (command === "toggle") togglePanel(); // keys.json: "q0-agents.toggle"
+        if (command === "toggle") togglePanel(this.styleName); // keys.json: "q0-agents.toggle"
         cx.notify();
       }
     });
+  }
+
+  // The dialog copy forgets itself however it closes (Esc, a click beside it, Ctrl-Q).
+  async close() {
+    if (this.overlay && shared(DIALOG) === this.overlay) setShared(DIALOG, null);
   }
 
   exchange(cx) {
@@ -238,18 +253,21 @@ export default class Q0Agents extends View {
   }
 
   renderToggle(t) {
-    const on = panelOpen();
+    const floating = Boolean(placement());
+    const on = panelOpen() || Boolean(shared(DIALOG));
     const status = shared(STATUS);
     const stars = this.cached.slots.filter(s => s.state === "done").length;
     const tint = status?.error ? t.ansi1 : this.style ? t[this.style.link] : on ? t.foreground : t.muted;
-    return h_flex().size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border).child(
-      h_flex().id("q0-toggle").h(26).px(8).gap(4).flex_none().items_center().rounded(6).text_size(12)
-        .bg(on ? t.selected : t.chrome).text_color(tint)
-        .hover(s => s.bg(t.hover)).tooltip(status?.text || "Q0 agents")
-        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => togglePanel()).child(this.style ? "[Q0]" : "Q0")
-        // Unread finished agents are the stars still to collect.
-        .when(Boolean(this.style) && stars > 0, el => el.child(div().text_color(t.done).child(`${stars}*`))));
+    const button = h_flex().id("q0-toggle").h(26).px(8).gap(4).flex_none().items_center().rounded(6).text_size(12)
+      .bg(on ? t.selected : t.chrome).text_color(tint)
+      .hover(s => s.bg(t.hover)).tooltip(status?.text || "Q0 agents")
+      // In the tab bar a press would drag the window; a floating button needs it to be dragged.
+      .when(!floating, el => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation()))
+      .on_click(() => togglePanel(this.styleName)).child(this.style ? "[Q0]" : "Q0")
+      // Unread finished agents are the stars still to collect.
+      .when(Boolean(this.style) && stars > 0, el => el.child(div().text_color(t.done).child(`${stars}*`)));
+    return floating ? button
+      : h_flex().size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border).child(button);
   }
 
   // Ornaments mirror the keypad lights; a lit one focuses its agent when clicked.

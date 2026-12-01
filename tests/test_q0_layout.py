@@ -1,5 +1,5 @@
 import unittest
-from q0_layout import ART, PANEL, STYLES, TOGGLE, find, owns, q0_keys, q0_layout, styled_layout
+from q0_layout import ART, PANEL, STYLES, TOGGLE, find, mount, owns, q0_keys, q0_layout, styled_layout
 
 
 def main_layout(*extra):
@@ -55,6 +55,19 @@ class Q0LayoutTests(unittest.TestCase):
         self.assertEqual(q0_keys(result), result)
         mine = {f"layout:q0-{s}": {"ctrl-q": "terminal"} for s in ("agents", *STYLES)}
         self.assertEqual(q0_keys(mine), mine)
+        self.assertEqual(q0_keys({}, ["board"])["layout:board"], {"ctrl-q": "q0-agents.toggle"})
+
+    def test_mount_floats_the_toggle_in_layouts_without_tab_bar_and_side_panel(self):
+        board = {"id": "root", "type": "column", "children": [
+            {"id": "board-header", "type": "block", "content": {"mod": "board", "props": {"role": "header"}}},
+            {"id": "live-terminals", "type": "block", "content": {"tab": "active"}}]}
+        result = mount(board)
+        self.assertEqual(result["floating"], [{"id": TOGGLE, "content": {"mod": "q0-agents"}, "edge": "bottom", "align": "end"}])
+        self.assertEqual(result["children"], board["children"])  # The layout itself is untouched.
+        self.assertNotIn("floating", board)
+        self.assertTrue(owns(result))
+        self.assertEqual(mount(result), result)
+        self.assertEqual(mount(main_layout()), q0_layout(main_layout()))  # Main clones get tab bar + side panel.
 
     def test_seasonal_variants_keep_q0_controls_and_add_theme_and_art(self):
         q0 = q0_layout(main_layout())
