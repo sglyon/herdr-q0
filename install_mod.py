@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from install_sidebar import install_sidebar, sidebar_layout
-from q0_layout import owns, q0_layout
+from q0_layout import owns, q0_keys, q0_layout
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--app-path', type=Path, help='Herdr.app bundle for foreground activation')
@@ -52,4 +52,8 @@ data=json.loads(layout.read_text())
 decorated=q0_layout(sidebar_layout(data))
 if decorated != data:
     subprocess.run(['herdr-app','do','layout.set',json.dumps({'layout':decorated})],check=True)
+keys_path=home/'keys.json'
+keys=json.loads(keys_path.read_text()) if keys_path.exists() else {}
+if q0_keys(keys) != keys:
+    keys_path.write_text(json.dumps(q0_keys(keys),indent=2)+'\n')
 print('Installed Q0 controller and Agents sidebar badges. Shipped files unchanged. No firmware flashed.')

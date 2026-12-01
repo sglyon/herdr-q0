@@ -27,7 +27,8 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
     readTextFile:async p=>files.get(p)??null,writeTextFile:async(p,text,expected)=>{
       assert.equal(files.get(p)??null,expected);files.set(p,text);
     }};
-  let currentProps={};host.props=()=>currentProps;host.layout=()=>({id:'root',children:[]});
+  let currentProps={},hidden=true;host.props=()=>currentProps;
+  host.layout=()=>({id:'root',children:[{id:'panel',hidden,children:[{id:'panel-body',active:'q0-agents'}]}]});
   const synthetic=(exports)=>new vm.SyntheticModule(Object.keys(exports),function(){for(const [k,v]of Object.entries(exports))this.setExport(k,v)},{context});
   const model=new vm.SourceTextModule(await readFile(new URL('../mod/model.js',import.meta.url),'utf8'),{context});
   await model.link(()=>{});await model.evaluate();
@@ -57,6 +58,11 @@ test('real mod lifecycle: reactive status → atomic snapshot; commands reject s
   assert.ok(ids.includes('show-1'));assert.ok(!ids.includes('show-2'));assert.ok(!ids.includes('q0-toggle'));
   ids.length=0;nativeMachines[0].layout='unavailable';view.render(cx);
   assert.ok(!ids.includes('show-1'));nativeMachines[0].layout='ready';view.render(cx);
+  // ctrl-q → q0-agents.toggle opens our stack child, then closes the panel.
+  deliver('toggle');await flush();
+  assert.deepEqual(calls.map(c=>c[0]),['layout.select','layout.show']);assert.equal(calls[0][1].child,'q0-agents');
+  hidden=false;calls.length=0;deliver('toggle');await flush();
+  assert.equal(JSON.stringify(calls),JSON.stringify([['layout.hide',{id:'panel'}]]));calls.length=0;
   deliver(`select-${revision-1}-1`);await flush();assert.equal(calls.length,0);
   deliver(`select-${revision}-1`);await flush();assert.equal(calls[0][0],'agent.focus');
   nativeAgents[0].status='idle';mod.render(cx);tick(cx);await flush();

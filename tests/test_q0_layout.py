@@ -1,5 +1,5 @@
 import unittest
-from q0_layout import PANEL, TOGGLE, find, owns, q0_layout
+from q0_layout import PANEL, TOGGLE, find, owns, q0_keys, q0_layout
 
 
 def main_layout(*extra):
@@ -42,6 +42,16 @@ class Q0LayoutTests(unittest.TestCase):
         self.assertFalse(owns(main_layout()))
         with self.assertRaisesRegex(ValueError, "tab bar or side panel"):
             q0_layout({"id": "root", "children": []})
+
+    def test_ctrl_q_binding_is_scoped_to_q0_layout_and_respects_existing_choice(self):
+        keys = {"global": {"cmd-b": "layout.toggle:sidebar"}}
+        result = q0_keys(keys)
+        self.assertEqual(result["layout:q0-agents"], {"ctrl-q": "q0-agents.toggle"})
+        self.assertEqual(result["global"], keys["global"])
+        self.assertNotIn("layout:q0-agents", keys)
+        self.assertEqual(q0_keys(result), result)
+        mine = {"layout:q0-agents": {"ctrl-q": "terminal"}}
+        self.assertEqual(q0_keys(mine), mine)
 
 
 if __name__ == "__main__":

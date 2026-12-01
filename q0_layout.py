@@ -4,6 +4,14 @@ import copy
 TOGGLE = "q0-toggle"
 PANEL = "q0-agents"
 LEGACY = "q0-control-panel"
+KEY = "ctrl-q"
+
+
+def q0_keys(keys):
+    """Bind ctrl-q to the panel toggle only while the Q0 layout shows; keep any existing choice."""
+    result = copy.deepcopy(keys)
+    result.setdefault(f"layout:{PANEL}", {}).setdefault(KEY, "q0-agents.toggle")
+    return result
 
 
 def owns(layout):

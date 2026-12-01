@@ -15,6 +15,17 @@ function find(node, id) {
   return null;
 }
 
+function panelOpen() {
+  const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
+  return Boolean(panel && !panel.hidden && body?.active === PANEL);
+}
+
+// Mirrors the tab bar's Files/Changes buttons: select our stack child and show the panel, or hide it.
+function togglePanel() {
+  if (panelOpen()) run("layout.hide", { id: "panel" });
+  else { run("layout.select", { stack: "panel-body", child: PANEL }); run("layout.show", { id: "panel" }); }
+}
+
 // Two copies: the always-shown tab-bar toggle owns the runtime (heartbeat, bridge, commands),
 // because a hidden block never starts. The panel copy ({view: "panel"}) only displays and edits.
 export default class Q0Agents extends View {
@@ -51,6 +62,7 @@ export default class Q0Agents extends View {
         if (a) this.assignCurrent(Number(a[1]), cx);
         const clear = /^clear-([1-9])$/.exec(command);
         if (clear) this.save(Number(clear[1]), null, cx);
+        if (command === "toggle") togglePanel(); // keys.json: "q0-agents.toggle"
         cx.notify();
       }
     });
@@ -144,20 +156,15 @@ export default class Q0Agents extends View {
     return this.panel ? this.renderPanel(saved, theme()) : this.renderToggle(theme());
   }
 
-  // Mirrors the tab bar's Files/Changes buttons: select our stack child and show the panel, or hide it.
   renderToggle(t) {
-    const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
-    const on = Boolean(panel && !panel.hidden && body?.active === PANEL);
+    const on = panelOpen();
     const status = shared(STATUS);
     return h_flex().size_full().pr(10).items_center().justify_end().bg(t.chrome).border_b(1).border_color(t.border).child(
       h_flex().id("q0-toggle").h(26).px(8).flex_none().items_center().rounded(6).text_size(12)
         .bg(on ? t.selected : t.chrome).text_color(status?.error ? t.ansi1 : on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).tooltip(status?.text || "Q0 agents")
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => {
-          if (on) run("layout.hide", { id: "panel" });
-          else { run("layout.select", { stack: "panel-body", child: PANEL }); run("layout.show", { id: "panel" }); }
-        }).child("Q0"));
+        .on_click(() => togglePanel()).child("Q0"));
   }
 
   renderPanel(saved, t) {
